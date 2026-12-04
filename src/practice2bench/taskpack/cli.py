@@ -1,0 +1,72 @@
+"""Register pack and author subcommands."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from typing import Any
+
+from .author import author_context, reveal
+from .pack import init_pack, validate_pack
+
+
+def _init(args: argparse.Namespace) -> dict[str, Any]:
+    return init_pack(args.slice_dir, args.out, args.id, args.family, args.noted_at)
+
+
+def _validate(args: argparse.Namespace) -> dict[str, Any]:
+    return validate_pack(args.task_dir)
+
+
+def _context(args: argparse.Namespace) -> dict[str, Any]:
+    return author_context(args.task_dir, plan=args.plan, recipient=args.recipient)
+
+
+def _reveal(args: argparse.Namespace) -> dict[str, Any]:
+    return reveal(args.task_dir, args.slice)
+
+
+def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    pack = subparsers.add_parser(
+        "pack", help="Create and validate a self-contained task"
+    )
+    actions = pack.add_subparsers(required=True, dest="pack_command")
+    init = actions.add_parser(
+        "init", help="Initialize a blinded task from a frozen slice"
+    )
+    init.add_argument("slice_dir", type=Path)
+    init.add_argument("--id", required=True)
+    init.add_argument("--family", required=True)
+    init.add_argument("--out", type=Path, required=True)
+    init.add_argument(
+        "--noted-at", help="Time the expert noted the incident, including UTC offset"
+    )
+    init.set_defaults(handler=_init)
+    validate = actions.add_parser(
+        "validate", help="Check evidence and freeze the rubric revision"
+    )
+    validate.add_argument("task_dir", type=Path)
+    validate.set_defaults(handler=_validate)
+    author = subparsers.add_parser("author", help="Conduct a blind expert interview")
+    actions = author.add_subparsers(required=True, dest="author_command")
+    context = actions.add_parser(
+        "context", help="Show the material available at this interview stage"
+    )
+    context.add_argument("task_dir", type=Path)
+    context.add_argument(
+        "--plan", action="store_true", help="List disclosures without their contents"
+    )
+    context.add_argument(
+        "--recipient",
+        default="authoring Agent (stdout; provider configured by the caller)",
+        help="Identify the actual Agent/service that will receive stdout",
+    )
+    context.set_defaults(handler=_context)
+    opening = actions.add_parser(
+        "reveal", help="Record the expert's reveal and copy the candidate"
+    )
+    opening.add_argument("task_dir", type=Path)
+    opening.add_argument(
+        "--slice", type=Path, help="Original slice if the task has moved"
+    )
+    opening.set_defaults(handler=_reveal)

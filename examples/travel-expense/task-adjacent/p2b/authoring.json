@@ -1,0 +1,77 @@
+{
+  "format": 2,
+  "blind_inputs": {
+    "p2b/failed_output/output.md": "b15220f5dd098a5f33bc9f553e8e0fab29bbf263ec007e259e8608fdbcec3cf0",
+    "p2b/episode-excerpt.json": "ea131103ad9243a723b33878294e5ff1a397e53c9dbe440356e4e6a321961422",
+    "p2b/context.json": "eabc6823123a4561bf306fb2015160c45625dcdb78de93fdde7778fe6f3246c8"
+  },
+  "candidate_only_fragments": [
+    "2c0f38f7a642d2b80399b05bbc439a3c6a5c83428fa6c5e89f06b8f8e184c2ca",
+    "388be218bc1fadb008fb2f09e2de6931e4411b9ad47e72bef51aa5c9a57e4429",
+    "637660e131578bdd4e42a173e3db2bb09d9047e5d55c26e688d84e88f216642e",
+    "8bbc3bdcb1f012b169f25dca9d5187b59296eaf092ef93038fc4eb91374bf911",
+    "92444770bf03041ab7d124dd9a827cb36ab78b18b3e9f21bbc28a4b1903597e2",
+    "afad1aa237fbc77f228b5040e09a2aa610c3f62e34c83ff43a8c54064fb0268d",
+    "b334d878be796368a7ebbc2c727634b4407863167b5b416befe25df3468558e0",
+    "b7c5a4629534a3026bcaa62b3236faf385bdac65433f5cc02cd16f6a398320b9",
+    "c8a87c4e9cd13d45fd869602f02ed7a27288242d4448513b27450517e837eb26",
+    "d41b7dcfe308bfd3ffba51ddfccada4ef70729a1d1a05a1e407dd452e1e79e40"
+  ],
+  "source": {
+    "episode_sha256": "3e7185e9f9464e0568754afed4ad3e63fdd0d7676c73d18211e36189c72d7913",
+    "t0": 8,
+    "t1": 9
+  },
+  "fidelity": "full",
+  "answerable_attested": true,
+  "materials": {
+    "报销制度.md": "2c3a9b48c6c96cdbb83091d77ac859ca7b4a14b0449357b256f8336818026531",
+    "报销明细.csv": "b00312113876fc3d946af815832f0fab0960dc00fd3bcf4b1d600c73021f2e54"
+  },
+  "candidate_hashes": {
+    "review.md": "2d432306045ef1e766847f27c89da85b4ee7080388cff621172bfa5d835f4c5b"
+  },
+  "revealed_at": "2026-12-03T17:35:54.970131+00:00",
+  "blind_criteria": {
+    "total": "f63b183f033c7d7c558f161b526c46b0662d85abfd31147909c1cab8f6fd277a",
+    "lodging": "dd606f75f8cfdb047eb0e54fa688757d44666898155f4b6d1d46819e0bab2d32",
+    "meal": "a0a92ed3ea19b9e2e322b1b256b6a7b73b3f65f4b974aa494d3472646fc9bf2d",
+    "invoice": "9e26ec6bfc9a7815c5e7fb8321bb98e9745b72f66773e5f6c169dda5d37c54a9",
+    "citations": "b01d00b80ebc336a2bd7e52dc46f7f407804ab17c9dc81016456245e0a12716c",
+    "group": "593a6a366eccb12ac3afbfb7e809071b181b68c66382624f905ea21f80218ff3"
+  },
+  "history": {
+    "total": {
+      "version": 1,
+      "content": "ca6c3e51379fcf796f54a3370eed8aefc2c6e8fe67ee5458d2c81a1b8ba11e4a",
+      "after_reveal": false
+    },
+    "lodging": {
+      "version": 1,
+      "content": "1aba255b864f2434a59efc5f6c070e50606aad96bacc6039cd459890e1807263",
+      "after_reveal": false
+    },
+    "meal": {
+      "version": 1,
+      "content": "a79dc770ec1d5f25991c2f354e175efb54b9f1dba8ef7fd46311460ce48c109d",
+      "after_reveal": false
+    },
+    "invoice": {
+      "version": 1,
+      "content": "e1de132ce659fa5c30bab3fb73ddc0891e7fdc927513b098bf684736a669f21e",
+      "after_reveal": false
+    },
+    "citations": {
+      "version": 1,
+      "content": "f2f8597001c94a95537cfee5b688009a5d911e55ec9468cc313d01c83d996796",
+      "after_reveal": false
+    },
+    "group": {
+      "version": 1,
+      "content": "c717ec23c0ea68de08f4020c4db8f29e26bf52a9b9f366994b46e7cb0eb619a5",
+      "after_reveal": false
+    }
+  },
+  "first_validated_at": "2026-12-03T17:35:55.170482+00:00",
+  "revision_sha256": "357f594fd843087fe9ed7d25fef419c73396e6eaf281664134c74782ea18328e"
+}

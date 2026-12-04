@@ -1,0 +1,175 @@
+{
+  "$defs": {
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "episode_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Episode Sha256",
+          "type": "string"
+        },
+        "t0": {
+          "minimum": 0,
+          "title": "T0",
+          "type": "integer"
+        },
+        "t1": {
+          "minimum": 0,
+          "title": "T1",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "episode_sha256",
+        "t0",
+        "t1"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "UsageHistory": {
+      "additionalProperties": false,
+      "properties": {
+        "disclosed_to": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Disclosed To",
+          "type": "array"
+        },
+        "purposes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Purposes",
+          "type": "array"
+        },
+        "used_for_training_or_tuning": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Used For Training Or Tuning"
+        },
+        "exclusive_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exclusive Until"
+        },
+        "licensed_to": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Licensed To",
+          "type": "array"
+        }
+      },
+      "title": "UsageHistory",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "family": {
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Family",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "test_point": {
+      "enum": [
+        "first_decision",
+        "full_delivery"
+      ],
+      "title": "Test Point",
+      "type": "string"
+    },
+    "fidelity": {
+      "enum": [
+        "full",
+        "partial"
+      ],
+      "title": "Fidelity",
+      "type": "string"
+    },
+    "answerable_attested": {
+      "title": "Answerable Attested",
+      "type": "boolean"
+    },
+    "difficulty_source": {
+      "enum": [
+        "domain_judgment",
+        "ambiguity",
+        "trap",
+        "missing_material"
+      ],
+      "title": "Difficulty Source",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "usage_history": {
+      "$ref": "#/$defs/UsageHistory"
+    },
+    "noted_at": {
+      "format": "date-time",
+      "title": "Noted At",
+      "type": "string"
+    },
+    "first_validated_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "First Validated At"
+    },
+    "scoring_eligible": {
+      "title": "Scoring Eligible",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "family",
+    "version",
+    "test_point",
+    "fidelity",
+    "answerable_attested",
+    "difficulty_source",
+    "source",
+    "usage_history",
+    "noted_at",
+    "first_validated_at",
+    "scoring_eligible"
+  ],
+  "title": "Task",
+  "type": "object"
+}

@@ -1,0 +1,32 @@
+{
+  "f64af2a97424368b937bc317bd953949aebf7b8ee520ea42c06181a1b2517c4f": {
+    "invoice": {
+      "status": "met",
+      "reason": "R08 本次为零，并说明无票或待补。"
+    },
+    "citations": {
+      "status": "met",
+      "reason": "扣减或待补逐项链接对应制度条款。"
+    }
+  },
+  "a39d77d1f7d02464ffe3cdeee7ace1cdc66c0cd460ab5fcebc21d5c2fa7b24d0": {
+    "invoice": {
+      "status": "met",
+      "reason": "R08 本次为零，并说明无票或待补。"
+    },
+    "citations": {
+      "status": "met",
+      "reason": "扣减或待补逐项链接对应制度条款。"
+    }
+  },
+  "b2028345342b99a2bb49fa426673dca3578ea1234468b2bfc6a07d267c4d55b2": {
+    "invoice": {
+      "status": "unmet",
+      "reason": "R08 将无票的 160 元直接计入报销。"
+    },
+    "citations": {
+      "status": "unmet",
+      "reason": "扣减处缺对应条款，且缺失扣减。"
+    }
+  }
+}

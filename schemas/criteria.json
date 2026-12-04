@@ -1,0 +1,142 @@
+{
+  "$defs": {
+    "Anchor": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "File",
+          "type": "string"
+        },
+        "quote": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Quote",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "quote"
+      ],
+      "title": "Anchor",
+      "type": "object"
+    },
+    "Criterion": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "statement": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Statement",
+          "type": "string"
+        },
+        "basis": {
+          "enum": [
+            "hard_constraint",
+            "org_convention",
+            "personal_preference"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "source_anchor": {
+          "$ref": "#/$defs/Anchor"
+        },
+        "defect_anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Anchor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method": {
+          "enum": [
+            "deterministic",
+            "judged"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "check": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Check"
+        },
+        "weight": {
+          "title": "Weight",
+          "type": "integer"
+        },
+        "clarifiable": {
+          "title": "Clarifiable",
+          "type": "boolean"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "validated": {
+          "title": "Validated",
+          "type": "boolean"
+        },
+        "drafted_after_reveal": {
+          "default": false,
+          "title": "Drafted After Reveal",
+          "type": "boolean"
+        },
+        "basis_available_at_t0": {
+          "anyOf": [
+            {
+              "enum": [
+                "yes",
+                "no",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Basis Available At T0"
+        }
+      },
+      "required": [
+        "id",
+        "statement",
+        "basis",
+        "source_anchor",
+        "defect_anchor",
+        "method",
+        "check",
+        "weight",
+        "clarifiable",
+        "version",
+        "validated"
+      ],
+      "title": "Criterion",
+      "type": "object"
+    }
+  },
+  "items": {
+    "$ref": "#/$defs/Criterion"
+  },
+  "type": "array"
+}

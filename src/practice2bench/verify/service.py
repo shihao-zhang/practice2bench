@@ -1,0 +1,246 @@
+"""Prepare the blind data flow once and use it unchanged during verification."""
+
+from __future__ import annotations
+
+import hashlib
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from practice2bench.taskpack.deliverables import read_deliverables
+from practice2bench.taskpack.models import Criterion
+from practice2bench.taskpack.pack import read_criteria, validate_pack
+
+from .judge import (
+    CheckResult,
+    CodexJudge,
+    FakeJudge,
+    Judge,
+    JudgeFailure,
+    JudgeInput,
+    encoded,
+    parse_response,
+    read_artifacts,
+    regular_files,
+)
+
+
+def _revision(task: Path, frozen: str, criteria: list[Criterion], judge: Judge) -> str:
+    # The pack freezes required checks. Include any shared helper modules and
+    # the actual judge definition as partners can choose different implementations.
+    files = [task / "p2b/context.json"]
+    checks = task / "p2b" / "checks"
+    if checks.exists():
+        files.extend(p for p in regular_files(checks) if "__pycache__" not in p.parts)
+    digests = {
+        p.relative_to(task).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in files
+    }
+    definition = {
+        "protocol": 1,
+        "frozen_pack": frozen,
+        "deliverables": read_deliverables(task),
+        "files": digests,
+        "judge": [
+            judge.name,
+            judge.service,
+            judge.recordings if isinstance(judge, FakeJudge) else None,
+        ]
+        if any(c.method == "judged" for c in criteria)
+        else None,
+    }
+    return hashlib.sha256(encoded(definition)).hexdigest()
+
+
+def _evidence(criterion: Criterion, artifacts: dict[str, str]) -> JudgeInput:
+    anchor = criterion.source_anchor
+    context = criterion.model_dump(
+        mode="json", include={"id", "statement", "basis", "weight", "clarifiable"}
+    )
+    materials = {anchor.file: anchor.quote} if anchor else {}
+    return JudgeInput(context, artifacts, materials)
+
+
+def planned_judging(
+    task: Path, judge: Judge, artifact_name: str | None = None
+) -> dict[str, Any]:
+    """Describe the grading destination before the runner has an artifact."""
+    validate_pack(task, persist=False)
+    filenames = (
+        [artifact_name] if artifact_name is not None else read_deliverables(task)
+    )
+    requests = []
+    for criterion in read_criteria(task):
+        if criterion.method != "judged":
+            continue
+        static = _evidence(criterion, {}).manifest()
+        row = {
+            key: static[key]
+            for key in (
+                "criterion_id",
+                "criterion_bytes",
+                "criterion_fields",
+                "materials",
+            )
+        }
+        row["artifacts"] = [
+            {
+                "file": filename,
+                "scope": "entire UTF-8 artifact",
+                "bytes": None,
+                "sha256": None,
+                "available": "after SUT execution",
+            }
+            for filename in filenames
+        ]
+        requests.append(row)
+    return {
+        "role": "judge",
+        "implementation": judge.name,
+        "service": judge.service,
+        "requests": requests,
+    }
+
+
+def _check(
+    task: Path, artifacts: Path, reference: str | None, timeout: float
+) -> tuple[CheckResult, str]:
+    if not reference:
+        raise JudgeFailure("missing_check")
+    filename, sep, name = reference.partition(":")
+    checks = (task / "p2b" / "checks").resolve()
+    path = (checks / filename).resolve()
+    if not sep or not path.is_relative_to(checks) or not path.is_file():
+        raise JudgeFailure("invalid_check")
+    cmd = [
+        sys.executable,
+        str(Path(__file__).with_name("check_worker.py")),
+        str(path),
+        name,
+        str(artifacts.resolve()),
+        str((task / "environment" / "materials").resolve()),
+    ]
+    try:
+        run = subprocess.run(cmd, capture_output=True, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired as exc:
+        raise JudgeFailure("check_timeout") from exc
+    except OSError as exc:
+        raise JudgeFailure("check_unavailable") from exc
+    if run.returncode:
+        raise JudgeFailure("check_error")
+    return parse_response(run.stdout.decode("utf-8", errors="replace")), ""
+
+
+def verify_task(
+    task: Path,
+    artifacts: Path,
+    judge: Judge | None = None,
+    *,
+    plan: bool = False,
+    deadline: float | None = None,
+) -> dict[str, Any]:
+    judge = CodexJudge() if judge is None else judge
+    summary = validate_pack(task, persist=False)
+    criteria = read_criteria(task)
+    if not artifacts.is_dir():
+        raise ValueError("artifact directory does not exist")
+    judged = [criterion for criterion in criteria if criterion.method == "judged"]
+    if judged:
+        texts = read_artifacts(artifacts)
+    else:
+        regular_files(artifacts)
+        texts = {}
+    evidence = {c.id: _evidence(c, texts) for c in judged}
+    flow = {
+        "role": "judge",
+        "implementation": judge.name,
+        "service": judge.service,
+        "requests": [item.manifest() for item in evidence.values()],
+    }
+    if plan:
+        return flow
+
+    # A non-eligible sample can still be inspected and debugged. The resulting
+    # run is ineligible for an ability score, regardless of individual checks.
+    revision = _revision(task, summary["revision_sha256"], criteria, judge)
+    rows: list[dict[str, Any]] = []
+    critical: list[str] = []
+    violations: list[str] = []
+    errors: list[dict[str, str]] = []
+    for criterion in criteria:
+        remaining = deadline - time.monotonic() if deadline is not None else 30.0
+        if remaining <= 0:
+            raise TimeoutError("batch_budget")
+        raw = ""
+        try:
+            if criterion.method == "judged":
+                raw = judge.assess(evidence[criterion.id])
+                result = parse_response(raw)
+            else:
+                result, raw = _check(
+                    task, artifacts, criterion.check, min(remaining, 30.0)
+                )
+        except JudgeFailure as exc:
+            errors.append({"id": criterion.id, "reason": exc.kind})
+            raw = exc.raw
+            result = CheckResult(status="undecidable", reason=exc.kind)
+        except (TimeoutError, OSError) as exc:
+            kind = "timeout" if isinstance(exc, TimeoutError) else "unavailable"
+            errors.append({"id": criterion.id, "reason": kind})
+            result = CheckResult(status="undecidable", reason=kind)
+        review = criterion.method == "judged" and not criterion.validated
+        negative = criterion.weight < 0
+        triggered = negative and result.status == "met"
+        missed = not negative and result.status == "unmet" and not criterion.clarifiable
+        # Requirements identified only after reveal must be supported at t0.
+        grounded = (
+            not criterion.drafted_after_reveal
+            or criterion.basis_available_at_t0 == "yes"
+        )
+        violated = grounded and (triggered or missed)
+        if violated:
+            violations.append(criterion.id)
+            if negative or criterion.basis == "hard_constraint":
+                critical.append(criterion.id)
+        rows.append(
+            {
+                "id": criterion.id,
+                "version": criterion.version,
+                "status": result.status,
+                "reason": result.reason,
+                "basis": criterion.basis,
+                "weight": criterion.weight,
+                "needs_human_review": review,
+                "raw_response": raw,
+                "violated": violated,
+                "scored": grounded,
+            }
+        )
+    if deadline is not None and time.monotonic() >= deadline:
+        raise TimeoutError("batch_budget")
+    if errors:
+        outcome = "infra_error"
+    elif (
+        not summary["scoring_eligible"]
+        or not rows
+        or any(row["status"] == "undecidable" and row["scored"] for row in rows)
+        or not any(row["scored"] for row in rows)
+    ):
+        outcome = "undecidable"
+    elif violations:
+        outcome = "valid_fail"
+    else:
+        outcome = "pass"
+    return {
+        "task_id": summary["id"],
+        "task_version": summary["version"],
+        "rubric_revision": revision,
+        "scoring_eligible": summary["scoring_eligible"],
+        "outcome": outcome,
+        "errors": errors,
+        "criteria": rows,
+        "critical_failures": critical,
+        "data_flow_plan": flow,
+    }

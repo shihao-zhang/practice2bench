@@ -1,0 +1,163 @@
+from __future__ import annotations
+
+import argparse
+import html
+import re
+from pathlib import Path
+from typing import Any
+
+from .core import build_report
+
+
+def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    parser = subparsers.add_parser(
+        "report", help="Inspect runs and compare configurations"
+    )
+    parser.add_argument("runs", type=Path, nargs="+")
+    parser.add_argument(
+        "--aa", metavar="CONFIG", help="Reference configuration for repeated runs"
+    )
+    parser.add_argument("--ab", nargs=2, metavar=("CONFIG_A", "CONFIG_B"))
+    parser.add_argument(
+        "--baseline-runs",
+        type=Path,
+        action="append",
+        metavar="DIR",
+        help="Separate earlier A/A run directory (repeatable)",
+    )
+    parser.add_argument("--format", choices=("md", "html", "json"), default="md")
+    parser.set_defaults(handler=handle)
+
+
+def handle(args: argparse.Namespace) -> dict[str, Any] | str:
+    ab = (args.ab[0], args.ab[1]) if args.ab else None
+    result = build_report(
+        args.runs, aa=args.aa, ab=ab, baseline_roots=args.baseline_runs
+    )
+    return result if args.format == "json" or args.json else render(result, args.format)
+
+
+def _record_line(name: str, counts: dict[str, int]) -> str:
+    return (
+        f"{name} — passed {counts['passed']}/{counts['eligible']} eligible, "
+        f"{counts['runs']} runs, {counts['valid_fail']} valid failures, "
+        f"{counts['timeout']} timeout, {counts['infra_error']} infrastructure error, "
+        f"{counts['undecidable']} undecidable"
+    )
+
+
+def render(result: dict[str, Any], fmt: str) -> str:
+    sections: list[tuple[str, str]] = [
+        ("h1", "Configuration regression report"),
+        ("p", result["heuristic"]),
+    ]
+    labels = {
+        "B better": "B 更好",
+        "B worse": "B 更差",
+        "inconclusive": "差异不足以判断",
+    }
+    for task in result["tasks"]:
+        sections.append(("h2", task["id"]))
+        for cfg, counts in task["configurations"].items():
+            sections.append(("item", _record_line(cfg, counts)))
+        if aa := task["aa"]:
+            early, late = aa["early"], aa["late"]
+            sections.append(("h3", "A/A observations"))
+            sections.append(
+                (
+                    "p",
+                    f"{aa['config']} — early {early['passed']}/{early['eligible']}, "
+                    f"late {late['passed']}/{late['eligible']}, observed spread "
+                    + (aa["observed_spread"] or "unavailable"),
+                )
+            )
+            sections.append(("p", "Baseline source — " + aa["source"] + "."))
+        if ab := task["ab"]:
+            sections.append(("h3", "A/B comparison"))
+            sections.append(
+                (
+                    "p",
+                    (
+                        f"{ab['config_a']} → {ab['config_b']} — "
+                        f"{ab['a']['passed']}/{ab['a']['eligible']} → "
+                        f"{ab['b']['passed']}/{ab['b']['eligible']}. "
+                        f"{labels[ab['conclusion']]} ({ab['conclusion']})."
+                    ),
+                )
+            )
+            if ab["attribution"] == "same_effective_configuration":
+                sections.append(("p", "相同有效配置，差异不足以归因。"))
+        sections.append(("h3", "Critical failures"))
+        if not task["critical_failures"]:
+            sections.append(("p", "None recorded."))
+        for failure in task["critical_failures"]:
+            sections.append(
+                ("item", f"{failure['run_id']} — {failure['criterion_id']}")
+            )
+        sections.append(("h3", "Run details"))
+        for run in task["runs"]:
+            title = f"{run['id']} · {run['config']} · task v{run['task_version']} · {run['outcome']}"
+            if run["phase"] == "baseline":
+                title += " · A/A baseline"
+            sections.append(("h4", title))
+            if run["reason"]:
+                sections.append(("p", run["reason"]))
+            for entry in run["criteria"]:
+                review = (
+                    " · human review required"
+                    if entry.get("needs_human_review")
+                    else ""
+                )
+                scored = (
+                    " · excluded from scoring" if entry.get("scored") is False else ""
+                )
+                sections.append(
+                    (
+                        "item",
+                        f"{entry['id']} v{entry['version']} — {entry['status']}{review}{scored}. "
+                        + entry.get("reason", ""),
+                    )
+                )
+    lines: list[str] = []
+    if fmt == "html":
+        lines.extend(
+            [
+                "<!doctype html>",
+                '<html lang="en"><head><meta charset="utf-8">',
+                "<title>Configuration regression report</title></head><body><main>",
+            ]
+        )
+    in_list = False
+    for tag, value in sections:
+        if fmt == "html":
+            if tag == "item" and not in_list:
+                lines.append("<ul>")
+                in_list = True
+            if tag != "item" and in_list:
+                lines.append("</ul>")
+                in_list = False
+            node = "li" if tag == "item" else tag
+            lines.append(f"<{node}>{html.escape(value)}</{node}>")
+        else:
+            # Run metadata, file names, and judge text are all untrusted prose.
+            safe = re.sub(
+                r"([\\`*_\[\]#|])",
+                r"\\\1",
+                html.escape(" ".join(value.splitlines()), quote=False),
+            )
+            if lines and (tag != "item" or not in_list):
+                lines.append("")
+            prefix = (
+                "-"
+                if tag == "item"
+                else "#" * int(tag[1])
+                if tag.startswith("h")
+                else ""
+            )
+            lines.append((prefix + " " if prefix else "") + safe)
+            in_list = tag == "item"
+    if fmt == "html":
+        if in_list:
+            lines.append("</ul>")
+        lines.append("</main></body></html>")
+    return "\n".join(lines)

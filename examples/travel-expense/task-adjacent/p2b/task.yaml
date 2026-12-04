@@ -1,0 +1,20 @@
+id: travel-expense-002
+family: travel-expense
+version: 1
+test_point: full_delivery
+fidelity: full
+answerable_attested: true
+difficulty_source: domain_judgment
+source:
+  episode_sha256: 3e7185e9f9464e0568754afed4ad3e63fdd0d7676c73d18211e36189c72d7913
+  t0: 8
+  t1: 9
+usage_history:
+  disclosed_to: []
+  purposes: []
+  used_for_training_or_tuning: null
+  exclusive_until: null
+  licensed_to: []
+noted_at: '2026-12-03T17:25:31.179761Z'
+first_validated_at: '2026-12-03T17:35:55.170482Z'
+scoring_eligible: true
