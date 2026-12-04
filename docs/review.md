@@ -1,6 +1,6 @@
 # practice2bench v0.1.0 同行评审
 
-practice2bench 把专家在工作中做过的一次判断制成评测题，用来观察 Codex 配置改动对结果的影响。源码与合成示例固定在发行标签 `v0.1.0`。导读和安装说明随主分支更新。评审时可以先读设计动机与取舍，再对照任务卡检查实现。[设计 v1 与决策记录](https://github.com/shihao-zhang/practice2bench/blob/main/docs/design-v1.md) · [M1 任务卡](https://github.com/shihao-zhang/practice2bench/blob/v0.1.0/docs/tasks/M1.md) · [中文快速上手](https://github.com/shihao-zhang/practice2bench/blob/main/README.zh-CN.md) · [本页 Raw](https://raw.githubusercontent.com/shihao-zhang/practice2bench/main/docs/review.md)
+practice2bench 把专家在工作中做过的一次判断制成评测题，用来观察 Codex 配置改动对结果的影响。源码与合成示例固定在发行标签 `v0.1.0`。导读和安装说明随主分支更新。评审时可以先读设计动机与取舍，再对照任务卡检查实现。[设计 v1 与决策记录](https://github.com/shihao-zhang/practice2bench/blob/main/docs/design-v1.md) · [M1 任务卡](https://github.com/shihao-zhang/practice2bench/blob/v0.1.0/docs/tasks/M1.md) · [中文快速上手](https://github.com/shihao-zhang/practice2bench/blob/main/README.md) · [本页 Raw](https://raw.githubusercontent.com/shihao-zhang/practice2bench/main/docs/review.md)
 
 ### 1. 揭开终稿前，专家能看到什么？
 

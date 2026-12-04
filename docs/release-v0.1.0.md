@@ -37,7 +37,7 @@ uv run mypy --strict src/
 uv run pytest
 ~~~
 
-Use a new checkout and a fresh uv tool directory for a release rehearsal. Run the quickstart with the installed executable, then inspect its report, saved artifacts and data-flow plans. [Quickstart](../README.md)
+Use a new checkout and a fresh uv tool directory for a release rehearsal. Run the quickstart with the installed executable, then inspect its report, saved artifacts and data-flow plans. [Quickstart](../README.en.md)
 
 On December 4 the optimized rehearsal cloned a local Git release candidate, created a new uv tool environment and installed from that clone at its full Git revision. The package cache was available. Installation took **43.34 seconds**. Installation plus the documented quickstart took **132.01 seconds**. The replay itself reported 84.28 seconds, including a live Codex run and its independent grading. Both checked-out task packs subsequently passed validation. Re-running the release commands can take a different amount of time with a cold package cache or a busy provider.
 

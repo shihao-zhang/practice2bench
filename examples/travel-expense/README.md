@@ -16,4 +16,4 @@ p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples
 p2b verify examples/travel-expense/task-adjacent examples/travel-expense/task-adjacent/p2b/samples/should_pass --judge fake
 ~~~
 
-The fake decisions are keyed by submitted content. Copying a correct document to a directory named `should_fail` preserves its recorded decision. A new document without a recording requires a live judge or human review. The candidate and the pending-invoice alternative both total ¥1,740. The adjacent answer totals ¥1,940. [Run the example](../../README.md) · [Harbor preparation](../../docs/harbor.md)
+The fake decisions are keyed by submitted content. Copying a correct document to a directory named `should_fail` preserves its recorded decision. A new document without a recording requires a live judge or human review. The candidate and the pending-invoice alternative both total ¥1,740. The adjacent answer totals ¥1,940. [Run the example](../../README.en.md) · [Harbor preparation](../../docs/harbor.md)

@@ -4,7 +4,7 @@
 
 把专家在真实工作中纠正或提前避免的一次错误做成回归题，用来检验 Codex 配置的改动。先冻结当时能看到的材料，再盲访谈、定判据、揭开终稿。每条要求都可以回到原材料核对。
 
-[网页评审入口](docs/review.md) · [设计与取舍](docs/design-v1.md) · [English](README.md) · [出题 Skill](skills/p2b-author/SKILL.md) · [发布验收记录](docs/release-v0.1.0.md)
+[网页评审入口](docs/review.md) · [设计与取舍](docs/design-v1.md) · [English](README.en.md) · [出题 Skill](skills/p2b-author/SKILL.md) · [发布验收记录](docs/release-v0.1.0.md)
 
 ## 五分钟差旅示例
 

@@ -1,46 +1,35 @@
 # practice2bench
 
-**Experimental · v0.1.0 · Python 3.11+ · MIT**
+**实验版本 v0.1.0 · Python 3.11+ · MIT**
 
-Turn a correction from expert work, or a mistake an expert prevented, into a task that can test a Codex configuration. Freeze the information available at the decision, interview the expert before revealing their final document, then run and score new output against grounded criteria.
+把专家在真实工作中纠正或提前避免的一次错误做成回归题，用来检验 Codex 配置的改动。先冻结当时能看到的材料，再盲访谈、定判据、揭开终稿。每条要求都可以回到原材料核对。
 
-[Web review guide](docs/review.md) · [Design and decisions](docs/design-v1.md) · [中文](README.zh-CN.md) · [Authoring protocol](skills/p2b-author/SKILL.md) · [Release evidence](docs/release-v0.1.0.md)
+[网页评审入口](docs/review.md) · [设计与取舍](docs/design-v1.md) · [English](README.en.md) · [出题 Skill](skills/p2b-author/SKILL.md) · [发布验收记录](docs/release-v0.1.0.md)
 
-## Five-minute example
+## 五分钟差旅示例
 
-Install [uv](https://docs.astral.sh/uv/) and sign in to the native Codex CLI for live runs. The following commands use the tagged source and its locked dependencies. Choose a new output directory on each replay.
+准备 [uv](https://docs.astral.sh/uv/) 和已登录的 Codex CLI 后，执行以下命令。每次重放选一个新的输出目录。
 
-~~~sh
+~~~powershell
 git clone --branch v0.1.0 --depth 1 https://github.com/shihao-zhang/practice2bench.git
 cd practice2bench
 uv run --locked p2b demo --out runs/first-review
 ~~~
 
-For a standalone executable, run `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.1.0"`. From the checkout, use `uv run p2b --help` to explore the commands.
+需要独立安装命令行工具时，可运行 `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.1.0"`。加 `--offline` 可在本机重放出题过程，并使用预录判定复核三份产物。
 
-The replay imports the session, freezes two files, replays the **recorded synthetic expert's** decision and blind rubric, reveals the candidate, and validates the task. It verifies three saved outputs, runs one real Codex on the task, then writes the per-criterion report to `runs/first-review/report.json`. The live step uses an explicitly minimal configuration, a 120-second SUT timeout and a 240-second batch budget. Provider latency and first-install downloads affect elapsed time. Add `--offline` to exercise authoring and score the saved outputs using local recorded decisions.
+快速上手会导入合成会话、冻结制度和明细、重放模拟专家的可作答确认及盲访谈判据，揭开候选文档后校验题包。随后复核三份已保存的产物，让真实 Codex 独立完成一次审核，再写出 `runs/first-review/report.json`。示例使用单独的最小配置，单次作答超时为 120 秒，整批预算为 240 秒，首次下载和模型服务耗时会影响用时。
 
-| Artifact | Expected result | What to inspect |
+| 产物 | 应得结果 | 复核重点 |
 | --- | --- | --- |
-| Original incorrect review | `valid_fail` | R03 exceeds the city cap, R06 duplicates a meal allowance, R08 lacks an invoice. Claimed total ¥2,180. |
-| Correct review | `pass` | Payable total ¥1,740. |
-| Alternative correct review | `pass` | R08 goes in a pending-invoice table and adds zero to this payment. |
-| Adjacent task | `pass` on its own revised materials | Changing only R03’s city to Shanghai makes ¥600 payable. Total ¥1,940. |
+| 原错误输出 | 有效失败 | 把成都住宿按上海上限处理，重复报销餐费，把无票款计入，得出 2180 元。 |
+| 正确输出 | 通过 | 本次应报 1740 元。 |
+| 另一种正确输出 | 通过 | 把 R08 单列待补，本次按零元计算。 |
+| 相邻题 | 在变体题包中通过 | 只改 R03 的城市为上海，该行可报 600 元，总计 1940 元。 |
 
-## Use your own event
+## 用自己的事件出题
 
-Choose a Codex rollout JSONL and the last materials available before the decision. The [adapter guide](docs/adapters/codex.md) explains event numbering. Choose `t0` and `t1` yourself. The following indices and paths refer to the synthetic example.
-
-~~~sh
-p2b import examples/travel-expense/trace/session.jsonl --agent codex --out runs/episode.json
-p2b episode show runs/episode.json
-p2b slice runs/episode.json --t0 8 --t1 9 --materials examples/travel-expense/materials --final examples/travel-expense/final --test-point full_delivery --out runs/slice
-p2b slice attest runs/slice
-p2b pack init runs/slice --id expense-01 --family expense --out bench/expense-01
-p2b author context bench/expense-01 --plan
-~~~
-
-Attest only after the expert confirms the frozen inputs suffice. Follow the [eight-step Skill](skills/p2b-author/SKILL.md) to draft criteria, reveal the candidate, make a contrasting sample and freeze the rubric. Partial snapshots stay in the archive. The expert's final document is one candidate answer. Require each hard constraint to have support in the original materials. An unvalidated judged decision carries a human-review flag.
+导入 Codex JSONL 会话，手工选择做判断前的 t₀、被评判的输出 t₁，以及当时可用的文件。用 `slice attest` 明确确认材料足以作答。快照缺失的题留在经验档案。盲访谈先让专家口述要求，再看候选终稿，逐条核对依据，保留其他合理解法。未经过独立盲标的 judged 判据会提示人工复核。[会话格式](docs/adapters/codex.md) · [命令与出题步骤](docs/authoring.md)
 
 ~~~sh
 p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples/should_fail --judge fake --json
@@ -48,18 +37,16 @@ p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples
 p2b report tests/fixtures/runs --aa cfgA --ab cfgA cfgB --format md
 ~~~
 
-For a configuration change, write down the predicted affected tasks and criteria first. Repeat A, then alternate A/B while holding the other settings constant. The report shows denominators, infrastructure outcomes and critical failures. An observed difference can be inconclusive. [Run and restore](docs/run.md) · [Judge details](docs/verify.md) · [Report interpretation](docs/scoring.md)
+配置改动前先写下预期受影响的题和判据。先重复运行 A，再交替运行 A/B。逐项报告给出分母、关键失败和单独统计的环境故障，差异可能不足以判断。[配置与运行](docs/run.md) · [判分器](docs/verify.md) · [报告](docs/scoring.md)
 
-## Where data goes
+## 数据去向
 
-| Commands | Input and recipient |
+| 命令 | 谁能看到哪些内容 |
 | --- | --- |
-| `demo` | Replays the public synthetic fixture through the same commands below. Live mode uses the SUT and judge destinations listed by its saved `plan.json`. With `--offline`, all scoring uses the recordings. |
-| `import`, `episode`, `slice`, `pack`, `author reveal`, `config`, `report` | File operations on the local machine. Snapshots invoke the installed CLI to read its version. |
-| `author context` | Writes a context bundle to stdout. Passing it to an authoring agent sends its listed texts to that agent’s provider. The candidate enters the bundle only after reveal. Inspect `--plan` first. |
-| `run` | The native Codex CLI sends the instruction, frozen conversation, material text and listed configuration instructions to OpenAI. The host saves the documents and invokes the judge. Use `run --plan` for SUT inputs and the planned grading destination. Once an artifact exists, `verify --plan` lists the exact excerpts, sizes and hashes. |
-| `verify` | Local Python checks execute trusted pack code. The default clean CodexJudge sends each judged criterion, the submitted files and its cited material excerpt to OpenAI. `--judge fake` uses local recorded decisions. `--plan` describes recipient and payload without executing a check or judge. |
+| `demo` | 通过下列命令重放公开合成题。在线演练的接收方写入输出目录的 `plan.json`，加 `--offline` 使用本地预录判定。 |
+| `import`、`episode`、`slice`、`pack`、`author reveal`、`config`、`report` | 本机读写文件。配置快照会查询已安装 Codex 的版本。 |
+| `author context` | 上下文输出到标准输出；将其交给出题 Agent 后，相应服务商会看到清单中的内容。揭开后才加入候选终稿，可以先看 `--plan`。 |
+| `run` | 在临时副本上运行受限 Codex。题面、冻结对话、材料正文和选定配置指令发给 OpenAI。宿主保存返回的文档，随后调用判分器。`run --plan` 可预览作答输入、判分接收方和评分时将发送的交付文件。 |
+| `verify` | 脚本检查会执行受信任的题包代码。默认 CodexJudge 将单条判据、产物正文及必要材料引文发往 OpenAI。`--judge fake` 使用本地预录判定；`verify --plan` 只列出接收方与文件、字节数。 |
 
-Keep private sessions, task packs, run artifacts and configuration snapshots in private directories. Use local storage for family disclosure and training-use history. This release supports Codex document tasks with UTF-8 text inputs at L0/L1. Automated event discovery, additional agent adapters, interactive user simulation and external side effects are future work. The example exercises the machinery. Longitudinal evidence of expertise capture and reliability of regression decisions requires real expert use.
-
-See the [synthetic scenario](examples/travel-expense/README.md), [M1 requirements](docs/tasks/M1.md) and [changelog](CHANGELOG.md).
+真实轨迹、配置快照、私有题包与运行记录应存入私有目录。M1 支持 Codex 的 L0/L1 文本任务。自动发现事件、其他 Agent、多轮用户模拟和外部副作用留待后续版本。合成例能演示工具操作；经验提取是否有效、回归结论是否可靠，仍要靠持续真实使用验证。[示例说明](examples/travel-expense/README.md) · [版本变更](CHANGELOG.md)

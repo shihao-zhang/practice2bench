@@ -40,7 +40,7 @@ practice2bench（命令 `p2b`）是一个本地优先的工具：从本地 Agent
 - Python ≥ 3.11，用 uv 管理；包名 `practice2bench`，源码在 `src/practice2bench/`，命令入口 `p2b`。
 - 运行时依赖尽量少。默认允许：`pydantic`（schema）、`pyyaml`、`typer` 或标准库 `argparse`（二选一，定下后不再换）。其余依赖先提问。
 - 质量工具：`ruff`（lint + format）、`mypy`（strict 模式，针对 `src/`）、`pytest`。CI 跑这三项，必须全绿。
-- 代码、标识符、注释用英文；面向用户的文档提供中英文（`README.md` 英文，`README.zh-CN.md` 中文）。
+- 代码、标识符、注释用英文；面向用户的文档提供中英文（默认中文用 `README.md`，英文用 `README.en.md`；原中文入口 `README.zh-CN.md` 与默认版同步）。
 - schema 用 pydantic 定义，并导出 JSON Schema 到 `schemas/`，供 Skill 和其他 Agent 读取。
 - 测试优先使用 `examples/` 下的合成数据；不要在测试里依赖网络或真实的 Agent。需要外部 Agent 的测试用假实现（fake runner / fake judge）替代，真实调用的测试标记为 `@pytest.mark.live` 并默认跳过。
 
