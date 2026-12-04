@@ -67,7 +67,7 @@
 
 ## 尚未确定或需要观察的事
 
-- [公开代码仓库](https://github.com/shihao-zhang/practice2bench-public)
+- [公开代码仓库](https://github.com/shihao-zhang/practice2bench)
 - 5 周完成 M1 是否现实，要看 M1-1 到 M1-4 的实际进度。
 - 作者手工出的 4 道题（D2）会暴露协议里最卡的那一步。这条信息出来后，优先用它调整 M1-5。
 

@@ -202,4 +202,4 @@ M1 需要一个示例，理由有三条：
 - 许可证：MIT，使用门槛最低。
 - 评审留下的"最想保护的配置改动"：目前没有，D4 等真实的配置改动出现时再做。
 - 多轮任务：一期把前几轮固化成上下文，二期再加用户模拟器。
-- [公开代码仓库](https://github.com/shihao-zhang/practice2bench-public)
+- [公开代码仓库](https://github.com/shihao-zhang/practice2bench)

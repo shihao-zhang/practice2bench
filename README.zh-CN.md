@@ -4,19 +4,19 @@
 
 把专家在真实工作中纠正或提前避免的一次错误做成回归题，用来检验 Codex 配置的改动。先冻结当时能看到的材料，再盲访谈、定判据、揭开终稿。每条要求都可以回到原材料核对。
 
-[网页评审入口](docs/review.md) · [English](README.md) · [出题 Skill](skills/p2b-author/SKILL.md) · [发布验收记录](docs/release-v0.1.0.md)
+[网页评审入口](docs/review.md) · [设计与取舍](docs/design-v1.md) · [English](README.md) · [出题 Skill](skills/p2b-author/SKILL.md) · [发布验收记录](docs/release-v0.1.0.md)
 
 ## 五分钟差旅示例
 
 准备 [uv](https://docs.astral.sh/uv/) 和已登录的 Codex CLI 后，执行以下命令。每次重放选一个新的输出目录。
 
 ~~~powershell
-git clone --branch v0.1.0 --depth 1 https://github.com/shihao-zhang/practice2bench-public.git
-cd practice2bench-public
+git clone --branch v0.1.0 --depth 1 https://github.com/shihao-zhang/practice2bench.git
+cd practice2bench
 uv run --locked p2b demo --out runs/first-review
 ~~~
 
-需要独立安装命令行工具时，可运行 `uv tool install "git+https://github.com/shihao-zhang/practice2bench-public.git@v0.1.0"`。加 `--offline` 可在本机重放出题过程，并使用预录判定复核三份产物。
+需要独立安装命令行工具时，可运行 `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.1.0"`。加 `--offline` 可在本机重放出题过程，并使用预录判定复核三份产物。
 
 快速上手会导入合成会话、冻结制度和明细、重放模拟专家的可作答确认及盲访谈判据，揭开候选文档后校验题包。随后复核三份已保存的产物，让真实 Codex 独立完成一次审核，再写出 `runs/first-review/report.json`。示例使用单独的最小配置，单次作答超时为 120 秒，整批预算为 240 秒，首次下载和模型服务耗时会影响用时。
 

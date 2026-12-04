@@ -4,19 +4,19 @@
 
 Turn a correction from expert work, or a mistake an expert prevented, into a task that can test a Codex configuration. Freeze the information available at the decision, interview the expert before revealing their final document, then run and score new output against grounded criteria.
 
-[Web review guide](docs/review.md) · [中文](README.zh-CN.md) · [Authoring protocol](skills/p2b-author/SKILL.md) · [Release evidence](docs/release-v0.1.0.md)
+[Web review guide](docs/review.md) · [Design and decisions](docs/design-v1.md) · [中文](README.zh-CN.md) · [Authoring protocol](skills/p2b-author/SKILL.md) · [Release evidence](docs/release-v0.1.0.md)
 
 ## Five-minute example
 
 Install [uv](https://docs.astral.sh/uv/) and sign in to the native Codex CLI for live runs. The following commands use the tagged source and its locked dependencies. Choose a new output directory on each replay.
 
 ~~~sh
-git clone --branch v0.1.0 --depth 1 https://github.com/shihao-zhang/practice2bench-public.git
-cd practice2bench-public
+git clone --branch v0.1.0 --depth 1 https://github.com/shihao-zhang/practice2bench.git
+cd practice2bench
 uv run --locked p2b demo --out runs/first-review
 ~~~
 
-For a standalone executable, run `uv tool install "git+https://github.com/shihao-zhang/practice2bench-public.git@v0.1.0"`. From the checkout, use `uv run p2b --help` to explore the commands.
+For a standalone executable, run `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.1.0"`. From the checkout, use `uv run p2b --help` to explore the commands.
 
 The replay imports the session, freezes two files, replays the **recorded synthetic expert's** decision and blind rubric, reveals the candidate, and validates the task. It verifies three saved outputs, runs one real Codex on the task, then writes the per-criterion report to `runs/first-review/report.json`. The live step uses an explicitly minimal configuration, a 120-second SUT timeout and a 240-second batch budget. Provider latency and first-install downloads affect elapsed time. Add `--offline` to exercise authoring and score the saved outputs using local recorded decisions.
 
