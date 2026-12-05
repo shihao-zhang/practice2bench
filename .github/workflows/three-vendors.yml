@@ -10,7 +10,7 @@ permissions:
   contents: read
 concurrency:
   group: three-vendor-trial-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   trial:
     runs-on: ubuntu-latest

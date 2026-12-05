@@ -49,6 +49,14 @@ The adapter checks the installed version against the SUT snapshot before executi
 
 For standalone `verify`, select the original `artifacts/` directory alongside its `meta.json`, or declare the subject combinations with repeated `--combo`. For a comparison, supply every participating combination. A missing subject identity withholds external decisions. Preview the exact payload with `--plan`. See [executable check trust and judging](verify.md).
 
+## A local judge snapshot
+
+The Linux release trial demonstrates a pinned local judge route. The user vendor table identifies the IBM and Microsoft model IDs. The clients read their explicit endpoint from their own snapshots, while the judge uses its own version and routing settings. The following invocation uses the references generated during the trial. [Setup, source hashes and commands](release-v0.2.0.md#three-model-vendors-on-linux)
+
+~~~sh
+p2b run task --combo A/combo.yaml --combo B/combo.yaml --interleave --runs 2 --judge claude-code:phi-3-mini-4k-instruct --judge-snapshot judge/snapshot --out runs/paired --plan
+~~~
+
 ## Windows acceptance for M2-2
 
 On 2026-12-05, a temporary profile with a synthetic instruction was snapshotted using Codex CLI 0.171.0. Editing that instruction changed the SHA-256 from `a1c7dd57…` to `0d27588d…`. Restoring A replaced one file. The fresh snapshot matched A byte for byte in its full manifest fingerprint.
