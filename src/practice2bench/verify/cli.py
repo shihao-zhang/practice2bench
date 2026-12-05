@@ -47,18 +47,24 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
 def handle(args: argparse.Namespace) -> dict[str, Any]:
     combos = [Combo.load(p) for p in args.combo]
     models = [c.model for c in combos]
+    versions = {c.harness: c.manifest()["agent_version"] for c in combos}
     meta = args.artifacts.parent / "meta.json"
     if args.artifacts.name == "artifacts" and meta.is_file():
         stored = json.loads(meta.read_bytes())
-        models.append(stored.get("requested_model") or UNPINNED)
-        if stored.get("actual_model"):
+        requested = stored.get("requested_model") or UNPINNED
+        models.append(requested)
+        harness = stored.get("harness") or stored.get("agent")
+        version = stored.get("harness_version") or stored.get("agent_version")
+        if harness and version:
+            versions.setdefault(harness, version)
+        if requested != UNPINNED and stored.get("actual_model"):
             models.append(stored["actual_model"])
     judge = select_judge(
         args.task,
         args.judge,
         tuple(models),
         snapshot=args.judge_snapshot,
-        versions={c.harness: c.manifest()["agent_version"] for c in combos},
+        versions=versions,
     )
     return verify_task(
         args.task, args.artifacts, judge, plan=args.plan, trust_checks=args.trust_checks

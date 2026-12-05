@@ -423,6 +423,8 @@ def run_combos(
                     for index, _ in schedule(len(combos), count, interleave)
                 ],
             }
+        if isinstance(grader, HarnessJudge) and plans[0]["grading"]["requests"]:
+            grader.preflight()
         if agent is None:
             for case in cases:
                 check_version(case.adapter, case.manifest["agent_version"])
@@ -459,7 +461,11 @@ def run_combos(
                 )
                 if isinstance(grader, HarnessJudge):
                     actual = trial.meta["actual_model"]
-                    if actual and actual not in grader.subjects:
+                    if (
+                        case.combo.model != UNPINNED
+                        and actual
+                        and actual not in grader.subjects
+                    ):
                         grader.subjects += (actual,)
                     pending.append(trial)
                 else:
@@ -530,11 +536,7 @@ def _execute(
             verdict = failed("infra_error", "boundary_violation")
     invocation = getattr(runner, "last_invocation", None)
     actual = invocation.actual_model if invocation else None
-    vendor = (
-        model_vendor(actual or case.combo.model)
-        if case.combo.model != UNPINNED
-        else None
-    )
+    vendor = model_vendor(actual or case.combo.model)
     meta = {
         "run_id": run_id,
         "task_id": case.task["id"],
@@ -573,6 +575,7 @@ def _grade(task: Path, trial: Trial, grader: Judge, deadline: float) -> None:
             trial.folder / "artifacts",
             grader,
             trust_checks=True,
+            record_preflight_fault=True,
             deadline=deadline,
         )
     except TimeoutError:
