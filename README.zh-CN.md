@@ -53,11 +53,17 @@ A 将最后一条命令的 `--plan` 换成 `--json`，把输出与 Skill 的开�
 | [OpenCode](docs/adapters/opencode.md) | `opencode export` 导出的 JSON | `opencode run`，模型 ID 含路由信息 |
 | [Antigravity](docs/adapters/antigravity.md) | 指定会话的原生日志 | `agy` 流式调用，按调用校验工具策略 |
 
-`tools: none` 是旧题和新题的默认值。它比较模型、支持的运行参数和选定的指令文本。只改 MCP 设置且有效输入相同时，报告会给出“差异不足以判断”。`tools: sandboxed` 让 harness 在材料的临时副本上使用受控工具，按允许的路径写入交付文件。运行前查看 `--plan` 列出的工具、写入范围、联网限制、超时与预算。环境缺少可验证的隔离能力时，运行器会返回明确原因。默认工作区工具可以列举文件、读取文本、通过受限 SQL 计算 CSV、写入临时草稿与指定交付物。可选 Python 工具需要单独配置本机 Docker 镜像。[工具清单与环境](docs/workspace.md) · [恢复演练](docs/run.md)
+`tools: none` 是旧题和新题的默认值。它比较模型、支持的运行参数和选定的指令文本。只改 MCP 设置且有效输入相同时，报告会给出“差异不足以判断”。`tools: sandboxed` 让 harness 在材料的临时副本上使用受控工具，按允许的路径写入交付文件。运行前查看 `--plan` 列出的工具、写入范围、联网限制、超时与预算。环境缺少可验证的隔离能力时，运行器会返回明确原因。OpenCode 的工具题需要 WSL 或 Linux 容器。默认工作区工具可以列举文件、读取文本、通过受限 SQL 计算 CSV、写入临时草稿与指定交付物。可选 Python 工具需要预先准备本机 Docker 镜像。[工具清单与环境](docs/workspace.md) · [恢复演练](docs/run.md)
 
-## 两个组合交替作答，第三家厂商判分
+## 在 Linux 上复现三厂商实验
 
-下面接着离线示例，使用已登录的 Codex 和 Antigravity。若已完成两会话出题，把命令中的 `runs/replay/task` 换成自己的冻结题包目录。被测模型来自 OpenAI 和 Google，judge 通过 Antigravity 调用 Anthropic 模型。请按账号可用模型替换具体 ID。快照发现目录设为公开示例，仓库级指令也可能进入清单。先校准对照样本，预览发送内容。
+仓库的 GitHub Actions 工作流会在临时 Linux 主机上安装 CLI，用两次独立的模型会话演练出题，再让两个组合交替作答。Claude Code 调用阿里巴巴 Qwen，OpenCode 调用 IBM Granite，独立的 Claude Code judge 调用微软 Phi。三份权重都从各家的官方仓库下载到 runner，并核对固定版本和 SHA-256。三个推理端点仅监听同一隔离网络中的回环地址。实验结束后保存合成访谈、审计、产物、判分和报告。
+
+可以在有写权限的仓库或自己的 fork 中，打开 Actions → **Three-vendor release trial** → **Run workflow**。完成后下载 `synthetic-trial` 查看 `report.md`、`totals.json` 与每条原始判据。也可以直接查看本版已保存的实测结论。这条路线无需模型账号。[工作流与执行步骤](.github/workflows/three-vendors.yml) · [固定权重清单](scripts/acceptance/three_models.json) · [发行证据](docs/release-v0.2.0.md)
+
+## 使用自己的模型账号交替作答
+
+下列命令适用于已登录 Codex、Antigravity 且有相应模型额度的账号。从离线示例继续。若已完成两会话出题，把命令中的 `runs/replay/task` 换成自己的冻结题包目录。被测模型来自 OpenAI 和 Google，judge 通过 Antigravity 调用 Anthropic 模型。请按账号可用模型替换具体 ID。快照发现目录设为公开示例，仓库级指令也可能进入清单。先校准对照样本，预览发送内容。
 
 ~~~sh
 uv run --locked p2b harness list
@@ -76,7 +82,7 @@ uv run --locked p2b run runs/replay/task --combo bench/a.yaml --combo bench/b.ya
 uv run --locked p2b report runs/comparison --format md
 ~~~
 
-两次有效运行可以演示调度，报告会提示“样本不足”。正式比较前先登记预期，重复运行 A 估计波动。每组至少 5 次有效作答、A/A 至少 4 次、双侧 Fisher 检验 p ≤ 0.05，且差异超过观察到的波动，报告才给出方向。能力分母只计通过和有效失败。关键失败单列，确定性硬约束失败与 judge 故障同时发生时，两项证据都保留。三组及以上逐对比较。[组合与交替调度](docs/harness.md) · [报告解释](docs/scoring.md)
+每组两次用于观察调度，低于方向判断所需次数。正式比较前先登记预期，重复运行 A 估计波动。每组至少 5 次有效作答、A/A 至少 4 次、双侧 Fisher 检验 p ≤ 0.05，且差异超过观察到的波动，报告才给出方向。能力分母只计通过和有效失败。关键失败单列，确定性硬约束失败与 judge 故障同时发生时，两项证据都保留。三组及以上逐对比较。[组合与交替调度](docs/harness.md) · [报告解释](docs/scoring.md)
 
 对照样本记录来源。可计分题缺少独立的“不同但正确”样本时会提示复核。边界覆盖按判据列出能识别错误和能接受合理答案的样本。至少两家模型厂商的组合都因同一条判据失败时，报告标为 `suspect_task`，暂从能力分母中移出，供专家检查材料与判据。复核结论用 `p2b task review TASK --resolve "说明"` 记录。未经独立盲标的判据仍需人工复核。
 

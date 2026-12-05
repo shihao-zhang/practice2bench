@@ -2,8 +2,9 @@
 
 从这个入口可以对照源码、测试和发行记录，检查一段专家经历如何变成可复核的回归题。以下示例使用合成差旅记录。完整的使用说明列出每一步需要的 CLI、模型账号和数据去向。[中文快速上手](../README.md) · [v2 设计](design-v2.md) · [M2 任务卡](tasks/M2.md) · [发行记录](release-v0.2.0.md)
 
-
 自动化评审可读取固定在发行标签上的原文。[导读 Raw](https://raw.githubusercontent.com/shihao-zhang/practice2bench/v0.2.0/docs/review.md) · [验收 Raw](https://raw.githubusercontent.com/shihao-zhang/practice2bench/v0.2.0/docs/release-v0.2.0.md) · [运行器 Raw](https://raw.githubusercontent.com/shihao-zhang/practice2bench/v0.2.0/src/practice2bench/run/service.py) · [评分器 Raw](https://raw.githubusercontent.com/shihao-zhang/practice2bench/v0.2.0/src/practice2bench/verify/service.py) · [报告 Raw](https://raw.githubusercontent.com/shihao-zhang/practice2bench/v0.2.0/src/practice2bench/report/core.py)
+
+逐卡实现和测试可从各 PR 查阅。[M2-1 可信判分与盲访谈](https://github.com/shihao-zhang/practice2bench/pull/2) · [M2-2 组合与厂商规则](https://github.com/shihao-zhang/practice2bench/pull/3) · [M2-3 三个新适配器](https://github.com/shihao-zhang/practice2bench/pull/4) · [M2-4 工作区工具](https://github.com/shihao-zhang/practice2bench/pull/5) · [M2-5 两侧覆盖与题目复核](https://github.com/shihao-zhang/practice2bench/pull/6) · [M2-6 发行验收](https://github.com/shihao-zhang/practice2bench/pull/7)
 
 ## 出题时，主持者看到了什么
 
@@ -16,6 +17,10 @@
 ## 换模型或 harness 后，证据能支持什么结论
 
 每份运行记录包含 harness 快照、请求模型和实际报告的模型。先核对作答者与 judge 的厂商、工具权限、数据接收方和隔离标记，再看每组的有效分母与关键失败。A/B 方向需要满足有效次数、Fisher 检验和 A/A 波动三项门槛。每组只跑两次时应显示“样本不足”。所有有效作答都因同一判据失败的跨厂商题会提示专家检查题目本身。[组合与调度](harness.md) · [工具模式](run.md) · [回归规则](scoring.md) · [运行器](../src/practice2bench/run/service.py) · [检验实现](../src/practice2bench/report/statistics.py)
+
+## 从真实模型错误检查判据
+
+相邻题里，Qwen3-4B 打印总额 1940 元，R05 的 100 元餐补却记为零，各行只合计 1840 元。旧检查器接受了打印总额。修订后按行号检查金额、逐行和与声明总额，这份保留的错误产物重新判为有效失败。检查本版记录时，可核对该产物、修订后的脚本和重新校准的结果。[业务反例与修复](https://github.com/shihao-zhang/practice2bench/pull/6) · [Linux 重判与 Harbor](https://github.com/shihao-zhang/practice2bench/actions/runs/47495996267)
 
 ## 复核历史版本
 
