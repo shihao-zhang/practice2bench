@@ -199,6 +199,7 @@ class HarnessJudge:
     subjects: tuple[str, ...]
     expected_version: str | None = None
     timeout: float = 120
+    runtime: dict[str, Any] = field(default_factory=dict)
     actual_models: list[str] = field(default_factory=list, init=False)
     _checked: bool = field(default=False, init=False)
     name: str = field(init=False)
@@ -206,7 +207,8 @@ class HarnessJudge:
 
     def __post_init__(self) -> None:
         self.name = self.adapter.name
-        self.service = provider_for(self.adapter, {"model": self.model})
+        self.runtime = {**self.runtime, "model": self.model}
+        self.service = provider_for(self.adapter, self.runtime)
         if not self.blocked_reason:
             if not isinstance(self.adapter, DocumentHarness):
                 raise CapabilityUnavailable(
@@ -243,7 +245,7 @@ class HarnessJudge:
                     CheckResult.model_json_schema(),
                     Path(tmp),
                     self.timeout,
-                    runtime={"model": self.model},
+                    runtime=dict(self.runtime),
                 )
             except subprocess.TimeoutExpired as exc:
                 raise JudgeFailure("timeout") from exc
@@ -287,12 +289,14 @@ def select_judge(
         raise ValueError("Specify the judge as HARNESS:MODEL")
     adapter = get_harness(name)
     expected = (versions or {}).get(name)
+    runtime = {}
     if snapshot:
         freeze = load_manifest(snapshot)
         if freeze["agent"] != name:
             raise ValueError("Wrong harness for judge snapshot")
         expected = freeze["agent_version"]
-    return HarnessJudge(adapter, model or UNPINNED, subjects, expected)
+        runtime = freeze["runtime"]
+    return HarnessJudge(adapter, model or UNPINNED, subjects, expected, runtime=runtime)
 
 
 def describe(judge: Judge) -> dict[str, Any]:

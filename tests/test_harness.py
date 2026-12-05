@@ -11,6 +11,7 @@ from practice2bench.harness.base import Invocation
 from practice2bench.harness.codex import adapter, config
 from practice2bench.harness.combo import Combo, TrialIdentity
 from practice2bench.harness.registry import adapters
+from practice2bench.harness.snapshot import save_snapshot
 from practice2bench.harness.vendors import model_vendor, vendor_gate
 from practice2bench.taskpack.pack import validate_pack
 from practice2bench.taskpack.storage import load_yaml, write_yaml
@@ -204,6 +205,58 @@ def test_standalone_missing_provenance_sends_nothing(task):
         "--plan",
     )
     assert plan["blocked_reason"] == "judge_vendor_unknown" and not plan["requests"]
+
+
+def test_independent_judge_snapshot_controls_runtime_and_receiving_service(
+    profile, task, tmp_path, monkeypatch
+):
+    subject = combo(profile, "claude-test")
+    judge_snapshot = tmp_path / "judge-profile"
+    endpoint = "http://localhost:17273"
+    save_snapshot(
+        judge_snapshot,
+        {},
+        lambda roots, objects: ([], {"local_endpoint": endpoint, "model": "old"}),
+        harness="codex",
+        version="test.1",
+        credentials=[],
+    )
+    monkeypatch.setattr(
+        adapter,
+        "provider_for",
+        lambda runtime: runtime["local_endpoint"],
+        raising=False,
+    )
+    invokes = []
+
+    def run(prompt, schema, work, timeout, *, runtime):
+        assert (
+            list(work.iterdir()) == []
+            and "SUT_PRIVATE_INSTRUCTION" not in prompt.decode()
+        )
+        invokes.append(runtime)
+        return Invocation(
+            '{"status":"met","reason":"Within policy."}', runtime["model"]
+        )
+
+    monkeypatch.setattr(adapter, "run", run)
+    args = [
+        "verify",
+        task,
+        task / "p2b/samples/should_pass",
+        "--combo",
+        subject,
+        "--judge",
+        "codex:gpt-test",
+        "--judge-snapshot",
+        judge_snapshot,
+        "--trust-checks",
+    ]
+    plan = cli(*args, "--plan")
+    assert plan["service"] == endpoint and not invokes
+    result = cli(*args)
+    assert result["data_flow_plan"] == plan
+    assert invokes == [{"local_endpoint": endpoint, "model": "gpt-test"}]
 
 
 def test_interleave_records_actual_models_and_pairwise_comparisons(
