@@ -10,8 +10,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from practice2bench.taskpack.samples import ORIGINS, read_origins
 from practice2bench.harness.cli import HarnessRequired
+from practice2bench.taskpack.samples import ORIGINS, read_origins
 from practice2bench.taskpack.storage import bundled_path, load_yaml, write_yaml
 
 # These are the only executable example files trusted by this distribution.
