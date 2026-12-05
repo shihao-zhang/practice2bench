@@ -203,7 +203,15 @@ def invoke(
             if len(header) == 3
             else None
         )
-        return Invocation(text, model.group(1) if model else None)
+        usage = reported_usage(run.stderr)
+        return Invocation(text, model.group(1) if model else None, usage)
+
+
+def reported_usage(stderr: bytes) -> dict[str, int] | None:
+    # Human-readable exec output ends with a token total on CLI releases
+    # that report usage. Ignore intermediate tool output and absent totals.
+    match = re.search(rb"(?:^|\n)tokens used\s*\n([\d,]+)\s*\Z", stderr)
+    return {"total_tokens": int(match[1].replace(b",", b""))} if match else None
 
 
 def invoke_document(
