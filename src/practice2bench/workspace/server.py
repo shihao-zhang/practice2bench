@@ -63,13 +63,14 @@ def _column(value: str) -> str:
     return '"' + value.replace('"', '""') + '"'
 
 
-def query_csv(text: str, query: str, deadline: float) -> str:
+def query_csv(text: str, query: str, deadline: float, path: str = "") -> str:
     rows = csv.reader(io.StringIO(text))
     header = next(rows, [])
     if not 0 < len(header) <= 100:
         raise ValueError("Expected a CSV header with 1–100 columns")
     db = sqlite3.connect(":memory:")
     prohibited = False
+    tables = {"data"}
 
     def authorize(
         action: int,
@@ -80,7 +81,7 @@ def query_csv(text: str, query: str, deadline: float) -> str:
     ) -> int:
         nonlocal prohibited
         if action == sqlite3.SQLITE_SELECT or (
-            action == sqlite3.SQLITE_READ and one == "data"
+            action == sqlite3.SQLITE_READ and one in tables
         ):
             return sqlite3.SQLITE_OK
         if action == sqlite3.SQLITE_FUNCTION and (two or "").lower() in {
@@ -142,6 +143,18 @@ def query_csv(text: str, query: str, deadline: float) -> str:
         db.executemany(
             "INSERT INTO data VALUES (" + ",".join("?" for _ in header) + ")", rows
         )
+        for alias in dict.fromkeys((path, Path(path).name, Path(path).stem)):
+            if (
+                alias
+                and alias.lower() != "data"
+                and not alias.lower().startswith("sqlite_")
+            ):
+                db.execute(
+                    "CREATE VIEW IF NOT EXISTS "
+                    + _column(alias)
+                    + " AS SELECT * FROM data"
+                )
+                tables.add(alias)
         db.set_authorizer(authorize)
         db.set_progress_handler(limit, 500)
         cursor = db.execute(query)
@@ -161,7 +174,9 @@ def query_csv(text: str, query: str, deadline: float) -> str:
             raise BoundaryViolation(
                 "Only queries of the supplied CSV are allowed"
             ) from exc
-        raise ValueError(str(exc)) from exc
+        raise ValueError(
+            f"{exc}. Query the CSV using SELECT * FROM data. Columns: {', '.join(header)}"
+        ) from exc
     finally:
         db.close()
 
@@ -237,7 +252,7 @@ class Workspace:
             return self.worker.execute(self.root, args["path"], self.deadline)
         data = path.read_text("utf-8-sig")
         if name == "run_sql":
-            return query_csv(data, args["query"], self.deadline)
+            return query_csv(data, args["query"], self.deadline, args["path"])
         return data
 
     def call(self, name: str, args: dict[str, str]) -> dict[str, Any]:

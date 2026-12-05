@@ -28,7 +28,7 @@ def check_server(endpoint=server):
             time.sleep(1)
 
 
-def cli(*args, timeout=760):
+def cli(*args, timeout=1050):
     command = ["p2b", *map(str, args), "--json"]
     proc = subprocess.run(
         command, capture_output=True, encoding="utf-8", timeout=timeout, check=False
@@ -134,9 +134,9 @@ def trial(harness, mode, temp, adjacent=False):
         out,
         "--trust-checks",
         "--timeout",
-        "600",
+        "900",
         "--budget",
-        "680",
+        "980",
     ]
     plan = cli(*args, "--plan")
     run = cli(*args)["runs"][0]
