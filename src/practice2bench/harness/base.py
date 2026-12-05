@@ -13,6 +13,10 @@ class CapabilityUnavailable(ValueError):
     kind = "capability_unavailable"
 
 
+class VersionMismatch(ValueError):
+    kind = "harness_version_mismatch"
+
+
 @dataclass(frozen=True)
 class SandboxCapability:
     write_boundary: bool = False
@@ -66,7 +70,7 @@ def check_version(harness: Harness, expected: str | None) -> str:
     if actual is None:
         raise CapabilityUnavailable(f"{harness.name} executable unavailable")
     if expected is not None and expected != actual:
-        raise ValueError(
+        raise VersionMismatch(
             f"{harness.name} version changed since the snapshot, take a fresh snapshot"
         )
     return actual
