@@ -1,0 +1,7 @@
+# Replay the synthetic blind interview
+
+On 2026-12-05, session A in agy Orchestrator (Carbon) selected records 8 and 9 from the synthetic expense-review Episode. The host used that choice to create the task. In a fresh agy conversation, session B received only the recorded prompt and a complete material export from `p2b author context --include-materials`. Its one reply simulated the interview and draft. The two calls returned distinct conversation IDs. The requested planner was Carbon High and the executor was Neon High. The print response identified the conversation and did not report separate worker model identities.
+
+The [session B transcript](session-b.txt) contains the exact user prompt and single assistant reply with LF line endings and one final newline. Both messages use only synthetic data. The [audit entries](audits.json) came from the normalized transcript and a copy with the candidate's R03 row appended. The audit ran before reveal. The fixture preserves its byte digests and counts. The [replay test](../../test_blind_rehearsal.py) reconstructs the second document and checks both results against the public candidate. This measures exact text contamination in the visible messages. The interview with a real expert remains separate.
+
+The harness's native planner records report gemini-4-carbon-high in A and gemini-4-carbon-high in B. The same audit also scanned all 2 native JSONL records for B before reveal and reported zero matches. Native records stay on the trial machine.
