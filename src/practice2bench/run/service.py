@@ -411,6 +411,14 @@ def run_combos(
             plan = case.plan()
             if case.task.get("tools") == "sandboxed":
                 plan["tool_policy"] = workspace.policy(case.adapter, timeout, budget)
+                plan["effective_config_sha256"] = digest(
+                    canonical(
+                        {
+                            "document_profile": plan["effective_config_sha256"],
+                            "workspace_policy": plan["tool_policy"],
+                        }
+                    )
+                )
             plan["grading"] = planned_judging(task, grader)
             plans.append(plan)
         phase = "aa" if len(combos) == 1 else "ab"

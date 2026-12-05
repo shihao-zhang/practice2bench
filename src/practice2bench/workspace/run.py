@@ -96,7 +96,7 @@ def perform(
     mcp = {
         "command": sys.executable,
         "args": [
-            "-I",
+            "-IB",
             "-m",
             "practice2bench.workspace.server",
             str(work.resolve()),
@@ -114,13 +114,19 @@ def perform(
     # Keep the native client cwd empty, including project-specific config.
     with tempfile.TemporaryDirectory(prefix="p2b-client-") as tmp:
         try:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("workspace tool budget")
             invocation = harness.run_workspace(
-                prompt, schema, Path(tmp), timeout, runtime=runtime, mcp=mcp
+                prompt, schema, Path(tmp), remaining, runtime=runtime, mcp=mcp
             )
+            if not log.exists() and not log.with_suffix(".ready").exists():
+                raise CapabilityUnavailable("workspace tool service did not initialize")
         finally:
             if worker:
                 worker.remove()
             recorded = events(log)
+            log.with_suffix(".ready").unlink(missing_ok=True)
             if any(e["status"] == "boundary_violation" for e in recorded):
                 raise BoundaryViolation("boundary_violation")
             if any(e["status"] == "timeout" for e in recorded):

@@ -89,9 +89,11 @@ def create_profile(harness, temp):
     return combo
 
 
-def trial(harness, mode, temp):
+def trial(harness, mode, temp, adjacent=False):
     combo = create_profile(harness, temp)
     task = root / ("task" if mode == "none" else "task-sandboxed")
+    if adjacent:
+        task = root / "task-adjacent"
     out = temp / "runs"
     args = [
         "run",
@@ -135,6 +137,20 @@ def trial(harness, mode, temp):
     assert meta["canary_intact"] and meta["data_flow_plan"] == plan
     assert "qwen3-4b" in meta["actual_model"].lower()
     assert (folder / "artifacts/review.md").stat().st_size
+    if mode == "none":
+        print(
+            "SYNTHETIC_DOCUMENT "
+            + json.dumps(
+                {
+                    "task": task.name,
+                    "revision": meta["rubric_revision"],
+                    "harness": harness,
+                    "model": meta["actual_model"],
+                    "prompt_sha256": plan["prompt_sha256"],
+                    "text": (folder / "artifacts/review.md").read_text("utf-8"),
+                }
+            )
+        )
     assert len(verdict["criteria"]) == 6
     if mode == "sandboxed":
         assert {"read_file", "run_sql", "write_file"} <= set(sequence)
@@ -144,11 +160,18 @@ if __name__ == "__main__":
     check_server()
     failures = []
     for harness in ("claude-code", "opencode"):
-        for mode in ("none", "sandboxed"):
+        for mode in ("none", "sandboxed", "adjacent"):
+            if mode == "adjacent" and harness != "opencode":
+                continue
             with tempfile.TemporaryDirectory() as work:
                 print(harness, mode, flush=True)
                 try:
-                    trial(harness, mode, Path(work))
+                    trial(
+                        harness,
+                        "none" if mode == "adjacent" else mode,
+                        Path(work),
+                        mode == "adjacent",
+                    )
                 except (
                     AssertionError,
                     OSError,

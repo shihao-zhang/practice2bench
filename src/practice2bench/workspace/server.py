@@ -284,6 +284,7 @@ class Workspace:
                 "serverInfo": {"name": "p2b-workspace", "version": "0.2"},
             }
         elif method == "tools/list":
+            self.log.with_suffix(".ready").touch()
             result = {"tools": self.tools}
         elif method == "tools/call":
             result = self.call(params["name"], params.get("arguments", {}))

@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 import uuid
 from dataclasses import asdict, dataclass
@@ -59,7 +60,8 @@ class PythonWorker:
             except subprocess.TimeoutExpired as exc:
                 raise TimeoutError("Python worker timeout") from exc
             if process.returncode:
-                raise RuntimeError("python_worker_unavailable")
+                error = process.stderr.decode(errors="replace")[:450]
+                raise RuntimeError("python_worker_unavailable") from RuntimeError(error)
             return process.stdout
 
         # Polling CLI timeouts alone cannot stop the separate engine process.
@@ -72,6 +74,9 @@ class PythonWorker:
         )
         if any(c in str(root) for c in ',\n\r"'):
             raise ValueError("Unsupported Docker mount path")
+        user = "65534:65534"
+        if sys.platform != "win32":
+            user = f"{os.getuid()}:{os.getgid()}"
         try:
             docker(
                 "run",
@@ -81,6 +86,8 @@ class PythonWorker:
                 "--pull=never",
                 "--network=none",
                 "--cap-drop=ALL",
+                "--user",
+                user,
                 "--security-opt=no-new-privileges",
                 "--read-only",
                 "--memory=128m",
