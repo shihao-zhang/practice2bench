@@ -51,6 +51,7 @@ def _revision(task: Path, frozen: str, criteria: list[Criterion], judge: Judge) 
             judge.service,
             getattr(judge, "model", None),
             getattr(judge, "expected_version", None),
+            getattr(judge, "runtime", None),
             judge.recordings if isinstance(judge, FakeJudge) else None,
         ]
         if any(c.method == "judged" for c in criteria)
