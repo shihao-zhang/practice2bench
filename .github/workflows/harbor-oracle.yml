@@ -19,6 +19,33 @@ jobs:
           uv tool install --python 3.12 harbor==0.28.0
           docker version
           docker compose version
+      - name: Freeze local sample calibration in Linux
+        run: |
+          uv run --locked python - <<'PY'
+          import shutil
+          from pathlib import Path
+          from practice2bench.taskpack.coverage import calibrate
+          from practice2bench.report.diagnostics import diagnostic_lines
+          base = Path('examples/travel-expense')
+          out = Path('calibration')
+          out.mkdir()
+          for name in ('task','task-adjacent','task-sandboxed'):
+              task = base / name
+              adjacent = base / 'task-adjacent' if name == 'task' else None
+              record = calibrate(task, adjacent=adjacent, judge='fake', trust_checks=True)
+              shutil.copyfile(task/'p2b/boundary.json', out/(name+'.json'))
+              lines = diagnostic_lines({'boundary_coverage':[record]})
+              if name == 'task':
+                  text = '\n'.join(value for _,value in lines)+'\n'
+                  (out/'boundary.golden.txt').write_text(text,encoding='utf8')
+                  Path('tests/fixtures/boundary.golden.txt').write_text(text,encoding='utf8')
+              print(name,record['sample_results'])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calibration
+          path: calibration
+          if-no-files-found: error
       - name: Exercise the primary and adjacent task in Docker
         run: |
           uv run --locked python - <<'PY'
