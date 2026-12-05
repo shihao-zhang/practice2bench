@@ -72,7 +72,7 @@ def _gate(profile: Path) -> Path:
         command = f'"{sys.executable}" -I -S "{gate}"'
     else:
         command = shlex.join([sys.executable, "-I", "-S", str(gate)])
-    hook = {"type": "command", "command": command, "timeout": 10}
+    hook = {"type": "command", "command": command, "timeout": 30}
     spec = {
         "p2b": {
             "enabled": True,
@@ -105,7 +105,15 @@ def _result(raw: bytes, profile: Path, gate_log: Path) -> Invocation:
     if not gate_log.is_file() or not path.is_file():
         raise InvocationError("tool_policy_unverified")
     events = [object_field(event) for event in rows(gate_log.read_bytes())]
-    if not any(e.get("event") == "PreInvocation" for e in events):
+    if not any(
+        e.get("event") == "PreInvocation"
+        or (
+            e.get("event") == "PreToolUse"
+            and e.get("tool") == "finish"
+            and e.get("decision") == "allow"
+        )
+        for e in events
+    ):
         raise InvocationError("tool_policy_unverified")
     models = []
     denied = [e.get("tool") for e in events if e.get("decision") == "deny"]

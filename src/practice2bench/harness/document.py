@@ -65,6 +65,9 @@ def checked(
                 b"rate limit",
                 b"free-limit",
                 b"quota exceeded",
+                b"model quota",
+                b"quota limit",
+                b"resource_exhausted",
             )
         ):
             raise InvocationError("rate_limited")
