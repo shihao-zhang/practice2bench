@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -263,7 +264,8 @@ def experiment(out, temp):
     md = subprocess.check_output(["p2b", "report", str(records), "--format", "md"])
     (out / "report.md").write_bytes(md)
     assert report["tasks"][0]["ab"]["conclusion"] == "inconclusive"
-    assert report["tasks"][0]["boundary_coverage"]
+    coverage = report["tasks"][0]["boundary_coverage"][0]
+    assert len(coverage["criteria"]) == 6
     info = []
     for i, attempt in enumerate(result["runs"]):
         model = MODELS[i % 2]
@@ -271,6 +273,10 @@ def experiment(out, temp):
         meta = json.loads((run / "meta.json").read_bytes())
         verdict = json.loads((run / "verdict.json").read_bytes())
         assert meta["data_flow_plan"] == plan["combos"][i % 2]
+        assert meta["data_flow_plan"]["provider"].removesuffix("/v1") == endpoint(model)
+        assert meta["data_flow_plan"]["grading"]["service"].removesuffix(
+            "/v1"
+        ) == endpoint(judge)
         assert meta["combo_sha256"] == plan["order"][i]
         assert (
             meta["sequence"] == i + 1
@@ -285,6 +291,18 @@ def experiment(out, temp):
         assert verdict["outcome"] in ("pass", "valid_fail", "undecidable")
         assert len(verdict["criteria"]) == 6 and not verdict["errors"]
         assert len(verdict["data_flow_plan"]["requests"]) == 2
+        assert verdict["data_flow_plan"]["service"].removesuffix("/v1") == endpoint(
+            judge
+        )
+        deliverable = (run / "artifacts/review.md").read_text(encoding="utf-8").encode()
+        sent = {
+            "file": "review.md",
+            "bytes": len(deliverable),
+            "sha256": hashlib.sha256(deliverable).hexdigest(),
+        }
+        assert all(
+            r["artifacts"] == [sent] for r in verdict["data_flow_plan"]["requests"]
+        )
         assert verdict["data_flow_plan"]["model_vendor"] == judge["vendor"]
         assert verdict["judge_actual_models"] and all(
             m.removeprefix("local/") == judge["model"]

@@ -28,10 +28,10 @@ def serve(entry):
     properties = (
         {
             "status": {"type": "string", "enum": ["met", "unmet", "undecidable"]},
-            "reason": {"type": "string", "minLength": 1, "maxLength": 160},
+            "reason": {"type": "string", "minLength": 1},
         }
         if entry["role"] == "judge"
-        else {"document": {"type": "string", "maxLength": 2800}}
+        else {"document": {"type": "string"}}
     )
     schema = {
         "type": "object",
