@@ -34,6 +34,8 @@ def import_trace(path: Path) -> Episode:
                     continue
                 call_id = f"step-{record.get('step_index', len(trace.events))}-{i}"
                 trace.call(call["name"], call_id, call.get("args"))
+                if call["name"] == "finish":
+                    trace.structured_answer(call.get("args"))
                 pending.append(call_id)
         elif typ == "GENERIC" and pending:
             trace.result(pending.popleft(), content)

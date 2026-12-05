@@ -267,7 +267,7 @@ class DocumentCLI:
     def identify(self) -> str | None:
         if shutil.which(self.binary) is None:
             return None
-        output = checked([self.executable(), *self.version_flags()], timeout=20)
+        output = checked([self.executable(), *self.version_flags()], timeout=60)
         version = output.decode("utf-8").strip()
         if not re.search(r"\d+\.\d+\.\d+", version):
             raise InvocationError("unrecognized_version")

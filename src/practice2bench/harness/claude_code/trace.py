@@ -33,6 +33,8 @@ def import_trace(path: Path) -> Episode:
                 trace.text(role, part["text"])
             elif typ == "tool_use" and isinstance(part.get("name"), str):
                 trace.call(part["name"], part.get("id"), part.get("input"))
+                if part["name"] == "StructuredOutput":
+                    trace.structured_answer(part.get("input"))
             elif typ == "tool_result":
                 trace.result(part.get("tool_use_id"), part.get("content"))
             elif typ not in ("thinking", "redacted_thinking"):

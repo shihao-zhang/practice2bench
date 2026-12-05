@@ -100,6 +100,14 @@ class Records:
         if text:
             self.add(role + "_message", text=text)
 
+    def structured_answer(self, payload: Any) -> None:
+        value = decode_arguments(payload)
+        if isinstance(value, dict) and isinstance(value.get("document"), str):
+            text = value["document"]
+        else:
+            text = json.dumps(value, ensure_ascii=False)
+        self.text("assistant", text)
+
     def call(self, name: str, call_id: Any, arguments: Any) -> None:
         args = decode_arguments(arguments)
         op = {
