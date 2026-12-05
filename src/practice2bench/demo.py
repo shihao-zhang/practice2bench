@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from practice2bench.harness.registry import legacy_name
+from practice2bench.taskpack.samples import ORIGINS, read_origins
 from practice2bench.taskpack.storage import bundled_path, load_yaml, write_yaml
 
 # These are the only executable example files trusted by this distribution.
@@ -126,23 +127,28 @@ def run(args: argparse.Namespace) -> str | dict[str, Any]:
     cli("author", "reveal", pack)
     if not cli("author", "context", pack, "--plan")["revealed"]:
         raise ValueError("Candidate was unavailable after reveal")
-    for label in ("should_fail", "alt_correct", "adjacent"):
+    origins = read_origins(source)
+    for label in origins.samples:
+        if label == "should_pass":
+            continue
         shutil.copytree(
             source / "p2b/samples" / label,
             pack / "p2b/samples" / label,
             dirs_exist_ok=True,
         )
     shutil.copyfile(source / "p2b/fake-judge.json", pack / "p2b/fake-judge.json")
+    if (source / ORIGINS).exists():
+        shutil.copyfile(source / ORIGINS, pack / ORIGINS)
     validation = cli("pack", "validate", pack)
-    samples = {}
-    for label in ("should_pass", "should_fail", "alt_correct"):
-        decision = cli("verify", pack, pack / "p2b/samples" / label, "--judge", "fake")
-        if decision["outcome"] != ("valid_fail" if label == "should_fail" else "pass"):
+    calibration = cli("pack", "calibrate", pack, "--judge", "fake")
+    samples = calibration["sample_results"]
+    if not {"should_pass", "should_fail", "alt_correct"} <= samples.keys():
+        raise ValueError("Published replay requires the three original samples")
+    for label, decision in samples.items():
+        if decision["outcome"] != (
+            "valid_fail" if origins.samples[label].kind == "should_fail" else "pass"
+        ):
             raise ValueError(f"Unexpected {label} outcome: {decision['outcome']}")
-        samples[label] = {
-            "outcome": decision["outcome"],
-            "critical_failures": decision["critical_failures"],
-        }
     live = None
     if not args.offline:
         with tempfile.TemporaryDirectory(prefix="p2b-profile-") as temp:

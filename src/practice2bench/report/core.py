@@ -9,6 +9,7 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any
 
+from .diagnostics import coverage_records, screen
 from .statistics import comparison_decision
 
 OUTCOMES = ("pass", "valid_fail", "timeout", "infra_error", "undecidable")
@@ -35,6 +36,7 @@ class Run:
     critical: list[str]
     info: dict[str, Any]
     judge_blocked: str | None
+    excluded: bool = False
 
     @classmethod
     def load(cls, directory: Path) -> Run:
@@ -94,9 +96,15 @@ class Run:
                     "trial",
                     "batch_id",
                     "phase",
+                    "boundary_coverage",
                 )
                 if k in meta
             }
+            info["pack_revision"] = meta.get("rubric_revision", revision)
+            end = datetime.fromisoformat(meta.get("ended_at") or meta["started_at"])
+            if end.tzinfo is None:
+                raise ValueError("ended_at needs a UTC offset")
+            info["ended_timestamp"] = end.timestamp()
             if "snapshot_manifest" in meta:
                 info["snapshot_files"] = {
                     f["scope"] + "/" + f["path"]: f["sha256"]
@@ -153,9 +161,11 @@ def read_runs(roots: list[Path]) -> list[Run]:
 
 def _counts(runs: list[Run]) -> dict[str, int]:
     outcomes = Counter(r.outcome for r in runs)
+    excluded = sum(r.excluded and r.outcome in {"pass", "valid_fail"} for r in runs)
     return {
         "passed": outcomes["pass"],
-        "eligible": outcomes["pass"] + outcomes["valid_fail"],
+        "eligible": outcomes["pass"] + outcomes["valid_fail"] - excluded,
+        "excluded_suspect_task": excluded,
         "runs": len(runs),
         **{outcome: outcomes[outcome] for outcome in OUTCOMES},
     }
@@ -189,7 +199,9 @@ def _comparable(runs: list[Run]) -> None:
 def _aa(runs: list[Run], config: str) -> dict[str, Any]:
     pool = [r for r in runs if r.config == config]
     _comparable(pool)
-    eligible = [r for r in pool if r.outcome in {"pass", "valid_fail"}]
+    eligible = [
+        r for r in pool if r.outcome in {"pass", "valid_fail"} and not r.excluded
+    ]
     middle = len(eligible) // 2
     early, late = _counts(eligible[:middle]), _counts(eligible[middle:])
     noise = abs(_ratio(early) - _ratio(late)) if middle else None
@@ -272,6 +284,11 @@ def build_report(
     tasks: list[dict[str, Any]] = []
     for task_id in sorted({r.task for r in records}):
         runs = [r for r in records if r.task == task_id]
+        issue = screen(runs, tuple(ab or ()))
+        suspect = bool(issue and issue["status"] == "suspect_task")
+        if suspect:
+            for run in runs:
+                run.excluded = True
         pools = {
             cfg: [r for r in runs if r.config == cfg]
             for cfg in sorted({r.config for r in runs})
@@ -339,6 +356,8 @@ def build_report(
                 "attribution": "same_effective_configuration" if identical else None,
             }
             comparison["reference"] = pair_ref
+            if suspect:
+                comparison["reason"] = "suspect_task"
             comparison["changes"] = _differences(
                 pools.get(pair[0], []), pools.get(pair[1], [])
             )
@@ -346,6 +365,9 @@ def build_report(
         tasks.append(
             {
                 "id": task_id,
+                "suspect_task": suspect,
+                "review": issue,
+                "boundary_coverage": coverage_records(runs),
                 "configurations": {cfg: _counts(pool) for cfg, pool in pools.items()},
                 "aa": ref,
                 "ab": comparisons[0] if len(comparisons) == 1 else None,
@@ -359,7 +381,15 @@ def build_report(
                     {
                         "id": r.id,
                         "combination": {
-                            k: v for k, v in r.info.items() if k != "snapshot_files"
+                            k: v
+                            for k, v in r.info.items()
+                            if k
+                            not in {
+                                "snapshot_files",
+                                "boundary_coverage",
+                                "ended_timestamp",
+                                "pack_revision",
+                            }
                         },
                         "judge_blocked": r.judge_blocked,
                         "phase": "baseline" if r.id in historical_ids else "observed",
@@ -368,6 +398,7 @@ def build_report(
                         "task_version": r.version,
                         "rubric_revision": r.revision,
                         "outcome": r.outcome,
+                        "excluded_suspect_task": r.excluded,
                         "reason": r.reason,
                         "criteria": [
                             {
@@ -408,4 +439,13 @@ def build_report(
                 "action": "More pairs increase the chance of observing differences by chance.",
             }
         )
-    return {"heuristic": HEURISTIC, "alerts": alerts, "tasks": tasks}
+    return {
+        "heuristic": HEURISTIC,
+        "alerts": alerts,
+        "tasks": tasks,
+        "suspect_tasks": [
+            {"task_id": task["id"], **task["review"]}
+            for task in tasks
+            if task["suspect_task"]
+        ],
+    }
