@@ -44,6 +44,7 @@ def invoke(
     timeout: float,
     *,
     runtime: dict[str, Any] | None = None,
+    mcp: dict[str, Any] | None = None,
 ) -> Invocation:
     runtime = dict(runtime or {})
     if runtime.pop("model_provider", "openai") != "openai":
@@ -127,6 +128,25 @@ def invoke(
             "-c",
             'shell_environment_policy.inherit="none"',
         ]
+        if mcp:
+            for field in ("command", "args"):
+                cmd.extend(
+                    [
+                        "-c",
+                        "mcp_servers.p2b."
+                        + field
+                        + "="
+                        + json.dumps(mcp[field], ensure_ascii=False),
+                    ]
+                )
+            cmd.extend(
+                [
+                    "-c",
+                    "mcp_servers.p2b.required=true",
+                    "-c",
+                    'mcp_servers.p2b.default_tools_approval_mode="approve"',
+                ]
+            )
         for key, value in sorted(runtime.items()):
             cmd.extend(["-c", key + "=" + json.dumps(value)])
         for feature in (
@@ -147,15 +167,20 @@ def invoke(
             cmd.extend(["--disable", feature])
         cmd.extend(["--enable", "skip_host_skill_discovery", "-"])
         try:
-            run = subprocess.run(
-                cmd,
-                cwd=work,
-                env=env,
-                input=prompt,
-                capture_output=True,
-                timeout=timeout,
-                check=False,
-            )
+            if mcp is not None:
+                from practice2bench.workspace.process import run_tree
+
+                run = run_tree(cmd, cwd=work, env=env, input=prompt, timeout=timeout)
+            else:
+                run = subprocess.run(
+                    cmd,
+                    cwd=work,
+                    env=env,
+                    input=prompt,
+                    capture_output=True,
+                    timeout=timeout,
+                    check=False,
+                )
         except OSError as exc:
             raise CodexError("codex_unavailable") from exc
         if run.returncode:
