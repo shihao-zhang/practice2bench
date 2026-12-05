@@ -16,15 +16,17 @@ from practice2bench.taskpack.trust import require_trusted_checks
 
 from .judge import (
     CheckResult,
-    CodexJudge,
     FakeJudge,
+    HarnessJudge,
     Judge,
     JudgeFailure,
     JudgeInput,
+    UnselectedJudge,
     encoded,
     parse_response,
     read_artifacts,
     regular_files,
+    transfer_plan,
 )
 
 
@@ -47,6 +49,8 @@ def _revision(task: Path, frozen: str, criteria: list[Criterion], judge: Judge) 
         "judge": [
             judge.name,
             judge.service,
+            getattr(judge, "model", None),
+            getattr(judge, "expected_version", None),
             judge.recordings if isinstance(judge, FakeJudge) else None,
         ]
         if any(c.method == "judged" for c in criteria)
@@ -97,12 +101,7 @@ def planned_judging(
             for filename in filenames
         ]
         requests.append(row)
-    return {
-        "role": "judge",
-        "implementation": judge.name,
-        "service": judge.service,
-        "requests": requests,
-    }
+    return transfer_plan(judge, requests)
 
 
 def _check(
@@ -145,7 +144,7 @@ def verify_task(
 ) -> dict[str, Any]:
     if not plan:
         require_trusted_checks(task, trust_checks)
-    judge = CodexJudge() if judge is None else judge
+    judge = UnselectedJudge() if judge is None else judge
     summary = validate_pack(task, persist=False)
     criteria = read_criteria(task)
     if not artifacts.is_dir():
@@ -157,12 +156,7 @@ def verify_task(
         regular_files(artifacts)
         texts = {}
     evidence = {c.id: _evidence(c, texts) for c in judged}
-    flow = {
-        "role": "judge",
-        "implementation": judge.name,
-        "service": judge.service,
-        "requests": [item.manifest() for item in evidence.values()],
-    }
+    flow = transfer_plan(judge, [item.manifest() for item in evidence.values()])
     if plan:
         return flow
 
@@ -176,6 +170,7 @@ def verify_task(
     judge_faults: list[dict[str, str]] = []
     hard_failure = False
     check_fault = False
+    sent = []
     for criterion in criteria:
         remaining = deadline - time.monotonic() if deadline is not None else 30.0
         if remaining <= 0:
@@ -183,8 +178,14 @@ def verify_task(
         raw = ""
         try:
             if criterion.method == "judged":
-                raw = judge.assess(evidence[criterion.id])
-                result = parse_response(raw)
+                if blocked := getattr(judge, "blocked_reason", None):
+                    result = CheckResult(status="undecidable", reason=blocked)
+                else:
+                    if deadline is not None and isinstance(judge, HarnessJudge):
+                        judge.timeout = min(judge.timeout, remaining)
+                    sent.append(evidence[criterion.id].manifest())
+                    raw = judge.assess(evidence[criterion.id])
+                    result = parse_response(raw)
             else:
                 result, raw = _check(
                     task, artifacts, criterion.check, min(remaining, 30.0)
@@ -230,6 +231,7 @@ def verify_task(
                 "version": criterion.version,
                 "status": result.status,
                 "reason": result.reason,
+                "method": criterion.method,
                 "basis": criterion.basis,
                 "weight": criterion.weight,
                 "needs_human_review": review,
@@ -238,6 +240,21 @@ def verify_task(
                 "scored": grounded,
             }
         )
+    flow["requests"] = sent
+    if judged and (blocked := getattr(judge, "blocked_reason", None)):
+        flow["blocked_reason"] = blocked
+        for row in rows:
+            if row["method"] == "judged":
+                row.update(
+                    status="undecidable",
+                    reason=blocked,
+                    violated=False,
+                    needs_human_review=True,
+                )
+                if row["id"] in critical:
+                    critical.remove(row["id"])
+                if row["id"] in violations:
+                    violations.remove(row["id"])
     if deadline is not None and time.monotonic() >= deadline:
         raise TimeoutError("batch_budget")
     if summary["scoring_eligible"] and hard_failure and not check_fault:
@@ -266,4 +283,7 @@ def verify_task(
         "criteria": rows,
         "critical_failures": critical,
         "data_flow_plan": flow,
+        "judge_actual_models": list(judge.actual_models)
+        if isinstance(judge, HarnessJudge)
+        else [],
     }

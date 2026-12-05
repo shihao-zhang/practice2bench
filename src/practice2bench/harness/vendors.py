@@ -12,7 +12,7 @@ UNPINNED = "unpinned"
 _RULES = {
     "openai": r"(?:gpt-.+|chatgpt-.+|o[134](?:-.+)?)",
     "anthropic": r"claude[- ].+",
-    "google": r"(?:gemini|gemma)[- ].+",
+    "google": r"(?:(?:gemini|gemma)[- ].+|orchestrator \(carbon\))",
     "deepseek": r"deepseek[- ].+",
     "mistral": r"(?:mistral|mixtral|codestral)[- ].+",
     "meta": r"llama[- ].+",
