@@ -118,7 +118,13 @@ class ClaudeCode(DocumentCLI):
                     [
                         "--bare",
                         "--system-prompt",
-                        "Return valid JSON matching this schema. " + json.dumps(schema),
+                        (
+                            "Use p2b MCP tools to read task files, run queries and write the named files. You must call write_file once for each deliverable before finishing. Only after the tool confirms the save, report a summary. "
+                            if mcp
+                            else ""
+                        )
+                        + "Your final message must be JSON matching this schema. "
+                        + json.dumps(schema),
                     ]
                 )
             else:
