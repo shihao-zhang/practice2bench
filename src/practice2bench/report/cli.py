@@ -85,8 +85,16 @@ def render(result: dict[str, Any], fmt: str) -> str:
                     ),
                 )
             )
-            if ab["attribution"] == "same_effective_configuration":
-                sections.append(("p", "相同有效配置，差异不足以归因。"))
+            if ab.get("p_value") is not None:
+                sections.append(("p", f"Two-sided Fisher p = {ab['p_value']:.6g}."))
+            reasons = {
+                "same_effective_configuration": "有效配置相同，差异不足以归因。",
+                "insufficient_samples": "样本不足。A/B 各需 5 次有效运行，A/A 至少 4 次。",
+                "not_significant": "检验不显著。",
+                "within_aa_spread": "差异未超出 A/A 波动。",
+            }
+            if reason := reasons.get(ab.get("reason", "")):
+                sections.append(("p", reason))
         sections.append(("h3", "Critical failures"))
         if not task["critical_failures"]:
             sections.append(("p", "None recorded."))

@@ -31,6 +31,7 @@ from practice2bench.taskpack.deliverables import DEFAULT_DOCUMENT, read_delivera
 from practice2bench.taskpack.pack import validate_pack
 from practice2bench.taskpack.storage import bundled_path
 from practice2bench.taskpack.storage import digest as file_digest
+from practice2bench.taskpack.trust import require_trusted_checks
 from practice2bench.verify.judge import (
     CodexJudge,
     FakeJudge,
@@ -306,6 +307,7 @@ def run_batch(
     judge: Judge | None = None,
     plan_only: bool = False,
     fake_judge: bool = False,
+    trust_checks: bool = False,
 ) -> dict[str, Any]:
     if count <= 0 or not (0 < timeout < float("inf") and 0 < budget < float("inf")):
         raise ValueError(
@@ -324,6 +326,7 @@ def run_batch(
                     "The temporary task directory must be outside the input task"
                 )
             _freeze_task(task, frozen)
+            require_trusted_checks(frozen, trust_checks)
             task = frozen
         return _run_prepared(
             task,
@@ -423,7 +426,10 @@ def _run_prepared(
                     else grader
                 )
                 try:
-                    verdict = verify_task(task, artifacts, selected, deadline=deadline)
+                    # run_batch approved this exact frozen copy before invoking the Agent.
+                    verdict = verify_task(
+                        task, artifacts, selected, deadline=deadline, trust_checks=True
+                    )
                 except TimeoutError:
                     verdict = failed("timeout", "batch_budget")
                 except (OSError, ValueError, RuntimeError) as exc:

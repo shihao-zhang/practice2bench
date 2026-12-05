@@ -1,6 +1,6 @@
 # practice2bench
 
-**Experimental · v0.1.0 · Python 3.11+ · MIT**
+**Experimental · v0.2.0a1 · Python 3.11+ · MIT**
 
 Turn a correction from expert work, or a mistake an expert prevented, into a task that can test a Codex configuration. Freeze the information available at the decision, interview the expert before revealing their final document, then run and score new output against grounded criteria.
 
@@ -13,12 +13,12 @@ Turn a correction from expert work, or a mistake an expert prevented, into a tas
 Install [uv](https://docs.astral.sh/uv/) and sign in to the native Codex CLI for live runs. The following commands use the tagged source and its locked dependencies. Choose a new output directory on each replay.
 
 ~~~sh
-git clone --branch v0.1.0 --depth 1 https://github.com/shihao-zhang/practice2bench.git
+git clone --branch v0.2.0a1 --depth 1 https://github.com/shihao-zhang/practice2bench.git
 cd practice2bench
 uv run --locked p2b demo --out runs/first-review
 ~~~
 
-For a standalone executable, run `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.1.0"`. From the checkout, use `uv run p2b --help` to explore the commands.
+For a standalone executable, run `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.2.0a1"`. From the checkout, use `uv run p2b --help` to explore the commands.
 
 The replay imports the session, freezes two files, replays the **recorded synthetic expert's** decision and blind rubric, reveals the candidate, and validates the task. It verifies three saved outputs, runs one real Codex on the task, then writes the per-criterion report to `runs/first-review/report.json`. The live step uses an explicitly minimal configuration, a 120-second SUT timeout and a 240-second batch budget. Provider latency and first-install downloads affect elapsed time. Add `--offline` to exercise authoring and score the saved outputs using local recorded decisions.
 
@@ -44,8 +44,14 @@ p2b author context bench/expense-01 --plan
 
 Attest only after the expert confirms the frozen inputs suffice. Follow the [eight-step Skill](skills/p2b-author/SKILL.md) to draft criteria, reveal the candidate, make a contrasting sample and freeze the rubric. Partial snapshots stay in the archive. The expert's final document is one candidate answer. Require each hard constraint to have support in the original materials. An unvalidated judged decision carries a human-review flag.
 
+## What this preview measures
+
+In document tasks you can compare models, supported runtime parameters, and the instruction text in selected AGENTS.md and SKILL.md files. The runner includes that text in its prompt. It disables tools, MCP, plugins, native skill discovery, and multi-step tool calls. Changing only an MCP entry preserves the effective setting digest, so the report stays inconclusive.
+
+> **Python checks run with your account permissions.** A downloaded pack requires explicit `--trust-checks` to execute its scripts. Inspect all checks and their helpers first. Use an isolated environment for unfamiliar code. The synthetic demo verifies the five shipped script digests before replay. [Check policy](docs/verify.md)
+
 ~~~sh
-p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples/should_fail --judge fake --json
+p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples/should_fail --judge fake --json --trust-checks
 p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples/should_pass --plan
 p2b report tests/fixtures/runs --aa cfgA --ab cfgA cfgB --format md
 ~~~

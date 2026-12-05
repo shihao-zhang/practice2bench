@@ -88,7 +88,15 @@ def test_plan_predictions_and_boundary(setup, tmp_path):
             return (TASK / "p2b/samples/should_pass/review.md").read_text("utf-8")
 
     result = run_batch(
-        TASK, config, out, 1, 10, 30, agent=CheckInput(), judge=FakeJudge.for_task(TASK)
+        TASK,
+        config,
+        out,
+        1,
+        10,
+        30,
+        agent=CheckInput(),
+        judge=FakeJudge.for_task(TASK),
+        trust_checks=True,
     )
     run = result["runs"][0]
     assert run["outcome"] == "pass"
@@ -104,7 +112,9 @@ def test_plan_predictions_and_boundary(setup, tmp_path):
             (work.parent / "boundary-canary").write_bytes(b"changed by the test")
             return "ignored"
 
-    stopped = run_batch(TASK, config, out, 3, 10, 30, agent=TouchCanary())
+    stopped = run_batch(
+        TASK, config, out, 3, 10, 30, agent=TouchCanary(), trust_checks=True
+    )
     assert len(stopped["runs"]) == 1
     assert stopped["runs"][0]["outcome"] == "infra_error"
     assert stopped["runs"][0]["reason"] == "boundary_violation"
@@ -115,5 +125,54 @@ def test_agent_timeout_is_not_a_task_failure(setup, tmp_path):
         def deliver(self, prompt, work, runtime, timeout):
             raise subprocess.TimeoutExpired("codex", timeout)
 
-    result = run_batch(TASK, setup[-1], tmp_path / "runs", 1, 10, 15, agent=Timeout())
+    result = run_batch(
+        TASK,
+        setup[-1],
+        tmp_path / "runs",
+        1,
+        10,
+        15,
+        agent=Timeout(),
+        trust_checks=True,
+    )
     assert result["runs"][0]["outcome"] == "timeout"
+
+
+def test_mcp_only_change_has_same_effective_profile(setup, tmp_path):
+    from practice2bench.report.core import build_report
+
+    home, project, user, _ = setup
+    out = tmp_path / "runs"
+    snapshots = []
+    plans = []
+
+    class Recorded:
+        def deliver(self, prompt, work, runtime, timeout):
+            return (TASK / "p2b/samples/should_pass/review.md").read_text("utf-8")
+
+    for enabled in ("true", "false"):
+        (home / "config.toml").write_text(
+            f'model = "synthetic"\n[mcp_servers.demo]\ncommand="demo"\nenabled={enabled}\n'
+        )
+        config = tmp_path / enabled
+        snapshots.append(snapshot(config, home, project, user)["config_sha256"])
+        plans.append(
+            run_batch(TASK, config, out, 1, 10, 30, plan_only=True, fake_judge=True)
+        )
+        run_batch(
+            TASK,
+            config,
+            out,
+            2,
+            10,
+            90,
+            agent=Recorded(),
+            fake_judge=True,
+            trust_checks=True,
+        )
+    assert snapshots[0] != snapshots[1]
+    assert plans[0]["effective_config_sha256"] == plans[1]["effective_config_sha256"]
+    report = build_report([out], ab=tuple(snapshots))
+    pair = report["tasks"][0]["ab"]
+    assert pair["conclusion"] == "inconclusive"
+    assert pair["reason"] == "same_effective_configuration"

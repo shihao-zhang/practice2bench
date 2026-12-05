@@ -2,6 +2,10 @@
 
 M1 runs L0/L1 document tasks with a native, signed-in Codex CLI. The Agent receives the task's instruction, conversation frozen before t₀, material contents, and selected instruction files. It returns the requested text through a JSON schema. The host writes the resulting UTF-8 documents under `artifacts/`. The default output is `review.md`.
 
+## Scope of document runs
+
+The effective settings in this release are the model, supported runtime parameters, and instruction text read from selected AGENTS.md and SKILL.md files. MCP definitions, tool permissions, plugins, skill loading and multi-step tool execution are outside the document workflow. A change confined to an MCP definition changes the inventory digest while preserving the effective settings digest. The report shows `same_effective_configuration` for that pair. A downloaded pack with Python checks needs explicit permission before a run can invoke the model. [Check execution policy](verify.md)
+
 ## Choose the output documents
 
 For a task with named or multiple deliverables, add `p2b/deliverables.json` to the task and run `p2b pack validate TASK` to freeze the new contract. For example:
@@ -39,7 +43,7 @@ changed_files=1  A_equals_restored=true  credential_rotation_preserved=true
 
 ~~~sh
 p2b run examples/travel-expense/task --agent codex --config bench/config-A --runs 3 --timeout 120 --budget 720 --out runs/baseline --plan
-p2b run examples/travel-expense/task --agent codex --config bench/config-A --runs 3 --timeout 120 --budget 720 --out runs/baseline
+p2b run examples/travel-expense/task --agent codex --config bench/config-A --runs 3 --timeout 120 --budget 720 --out runs/baseline --trust-checks
 p2b report runs/baseline --format md
 ~~~
 

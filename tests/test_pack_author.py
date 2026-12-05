@@ -24,6 +24,7 @@ from practice2bench.taskpack.storage import (
     write_text,
     write_yaml,
 )
+from practice2bench.taskpack.transcript import audit_transcript
 
 
 def test_git_keeps_frozen_crlf_material_bytes(tmp_path):
@@ -380,3 +381,69 @@ def test_check_helper_is_part_of_frozen_revision(tmp_path):
     with pytest.raises(ValueError, match="unfrozen"):
         validate_pack(pack, persist=False)
     assert validate_pack(pack)["revision_sha256"] != first["revision_sha256"]
+
+
+def test_complete_material_disclosure_in_fresh_session(tmp_path):
+    pack = initialized(tmp_path)
+    plan = author_context(pack, plan=True, include_materials=True)
+    payload = author_context(pack, include_materials=True)
+    assert payload["plan"] == plan
+    material = payload["materials_index"][0]
+    assert material["text"] == "住宿以城市限额为准。\n"
+    item = next(i for i in plan["items"] if i["file"] == material["file"])
+    assert item["scope"] == "complete" and item["file_bytes"] == len(
+        material["text"].encode()
+    )
+    assert "final_candidate" not in payload
+    assert "text" not in author_context(pack)["materials_index"][0]
+    write_text(pack / material["file"], "changed material")
+    with pytest.raises(ValueError, match="Material changed"):
+        author_context(pack, include_materials=True)
+
+
+def test_transcript_audit_persists_pass_and_failure_without_content(tmp_path):
+    pack = initialized(tmp_path)
+    path = tmp_path / "private.txt"
+    body = json.dumps(author_context(pack, include_materials=True))
+    write_text(path, body)
+    result = audit_transcript(pack, path)
+    assert result["status"] == "clean" and result["transcript_sha256"] == digest(path)
+    write_text(path, body + "\nSomeone pasted expert-only-marker here.")
+    with pytest.raises(ValueError, match="candidate_contamination"):
+        audit_transcript(pack, path)
+    audits = read_state(pack)["transcript_audits"]
+    assert [r["status"] for r in audits] == ["clean", "contaminated"]
+    assert audits[-1]["matched_fragments"] >= 1
+    assert "expert-only-marker" not in json.dumps(audits)
+    assert "private.txt" not in json.dumps(audits)
+
+
+def test_timestamped_jsonl_scans_nested_payload_and_ignores_after_reveal(tmp_path):
+    pack = initialized(tmp_path)
+    stamp = reveal(pack)["revealed_at"]
+    path = tmp_path / "transcript.jsonl"
+
+    def record(timestamp):
+        payload = {"content": [{"text": "first\nexpert-only-marker\nlast"}]}
+        return json.dumps(
+            {"timestamp": timestamp, "payload": {"arguments": json.dumps(payload)}}
+        )
+
+    write_text(path, '{"payload":{"text":"ordinary reply"}}\n' + record(stamp))
+    result = audit_transcript(pack, path)
+    assert result["ignored_after_reveal"] == 1 and result["undated_records"] == 1
+    write_text(path, record("2020-01-01T00:00:00Z"))
+    with pytest.raises(ValueError, match="candidate_contamination"):
+        audit_transcript(pack, path)
+    write_text(path, record("unknown"))
+    with pytest.raises(ValueError, match="candidate_contamination"):
+        audit_transcript(pack, path)
+
+
+@pytest.mark.parametrize("body", ["", "garbled", "[]"])
+def test_audit_rejects_unreadable_session(tmp_path, body):
+    pack = initialized(tmp_path)
+    path = tmp_path / "transcript.jsonl"
+    write_text(path, body)
+    with pytest.raises(ValueError):
+        audit_transcript(pack, path)

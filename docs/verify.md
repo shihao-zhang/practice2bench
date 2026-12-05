@@ -1,10 +1,14 @@
 # Verify an artifact
 
+> **A check is a Python program running with your account permissions.** For an external pack, inspect every script and helper before supplying `--trust-checks`. Use an isolated environment for unfamiliar code. The flag grants permission for a single invocation. `--plan` previews disclosures without executing code.
+
+`pack init` issues a random `pack_origin` in the ledger and registers its authoring location under `~/.p2b/known_packs/`. `pack validate` at that location binds the current check files to the origin. The registry stores digests. A newly downloaded or legacy pack, or a copy with changed scripts, requires explicit trust. Set `P2B_HOME` to select a private state directory. The offline demo verifies the exact shipped check files against digests embedded in the installed tool before copying them into a new local pack.
+
 Use a frozen task and a directory containing only the deliverable. The default judge runs the locally installed Codex CLI. The example also ships recorded decisions for CI.
 
 ```sh
 p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples/should_pass --plan --json
-p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples/should_fail --judge fake --json
+p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples/should_fail --judge fake --json --trust-checks
 ```
 
 ## What reaches the judge
@@ -20,7 +24,8 @@ A trusted pack can implement `p2b/checks/name.py:check(artifact_dir, materials_d
 - `met`, `unmet`, and `undecidable` describe the statement as written. For a negative weight, write the statement as the prohibited behavior. A `met` result then records a critical failure. An unmet positive hard constraint is also a critical failure.
 - A clarifiable requirement can be met by asking the relevant question. Missing a positive clarifiable requirement does not cause a failure. A post-reveal criterion whose basis at the decision point is unavailable or unknown is displayed with `scored: false`.
 - Every unvalidated judged result carries `needs_human_review: true`, including passes. The raw judge response is retained alongside the explanation. The four example contrasts help debug a rubric. Independent blind labels are needed before an expert marks a judged criterion validated.
-- A check crash, missing executable, rate limit, judge timeout, empty response or malformed response gives the run `infra_error`. A timed-out SUT run or exhausted run budget gives `timeout`. An archive-only task, an unresolved scored criterion, or a task with no scored criteria gives `undecidable`. Successfully scored violations give `valid_fail`; the remaining eligible runs give `pass`.
+- When an eligible task has a scored, deterministic hard-constraint violation, the outcome is `valid_fail` even if the judge times out, fails, or cannot decide. The verdict retains every judge problem in `judge_faults` and the individual criterion results. This outcome enters the ability denominator. A crash in a deterministic check retains infrastructure-error precedence.
+- In the remaining cases, a missing executable, rate limit, judge timeout, empty response or malformed response gives `infra_error`. A timed-out SUT or exhausted run budget gives `timeout`. An archive-only task, unresolved scored criterion, or task without scored criteria gives `undecidable`. Successfully scored violations give `valid_fail`. Remaining eligible runs give `pass`.
 
 `FakeJudge` looks up `p2b/fake-judge.json` using the SHA-256 of a sorted, compact JSON map of artifact-relative filenames to normalized text (UTF-8, literal Unicode). Within that record it looks up the criterion ID. An unknown artifact or criterion receives `undecidable`. Moving an identical artifact between sample directories preserves its decision.
 

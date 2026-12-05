@@ -1,6 +1,6 @@
 # practice2bench
 
-**实验版本 v0.1.0 · Python 3.11+ · MIT**
+**实验版本 v0.2.0a1 · Python 3.11+ · MIT**
 
 把专家在真实工作中纠正或提前避免的一次错误做成回归题，用来检验 Codex 配置的改动。先冻结当时能看到的材料，再盲访谈、定判据、揭开终稿。每条要求都可以回到原材料核对。
 
@@ -13,12 +13,12 @@
 准备 [uv](https://docs.astral.sh/uv/) 和已登录的 Codex CLI 后，执行以下命令。每次重放选一个新的输出目录。
 
 ~~~powershell
-git clone --branch v0.1.0 --depth 1 https://github.com/shihao-zhang/practice2bench.git
+git clone --branch v0.2.0a1 --depth 1 https://github.com/shihao-zhang/practice2bench.git
 cd practice2bench
 uv run --locked p2b demo --out runs/first-review
 ~~~
 
-需要独立安装命令行工具时，可运行 `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.1.0"`。加 `--offline` 可在本机重放出题过程，并使用预录判定复核三份产物。
+需要独立安装命令行工具时，可运行 `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.2.0a1"`。加 `--offline` 可在本机重放出题过程，并使用预录判定复核三份产物。
 
 快速上手会导入合成会话、冻结制度和明细、重放模拟专家的可作答确认及盲访谈判据，揭开候选文档后校验题包。随后复核三份已保存的产物，让真实 Codex 独立完成一次审核，再写出 `runs/first-review/report.json`。示例使用单独的最小配置，单次作答超时为 120 秒，整批预算为 240 秒，首次下载和模型服务耗时会影响用时。
 
@@ -33,8 +33,14 @@ uv run --locked p2b demo --out runs/first-review
 
 导入 Codex JSONL 会话，手工选择做判断前的 t₀、被评判的输出 t₁，以及当时可用的文件。用 `slice attest` 明确确认材料足以作答。快照缺失的题留在经验档案。盲访谈先让专家口述要求，再看候选终稿，逐条核对依据，保留其他合理解法。未经过独立盲标的 judged 判据会提示人工复核。[会话格式](docs/adapters/codex.md) · [命令与出题步骤](docs/authoring.md)
 
+## 当前版本测什么
+
+文档任务可比较模型、支持的运行参数，以及选定 AGENTS.md 和 SKILL.md 中的指令文本。运行器把这些文本交给模型，关闭工具、MCP、插件、原生 Skill 发现和多步工具调用。只改 MCP 设置时，有效设置摘要相同，报告会给出“差异不足以判断”。
+
+> **Python 检查脚本以你的账户权限执行。** 下载的题包需要显式加 `--trust-checks` 才可执行检查脚本。请先阅读检查脚本和它们导入的辅助文件。陌生代码请在隔离环境里运行。合成演示会先校验随包发布的五份脚本摘要。[检查脚本的执行规则](docs/verify.md)
+
 ~~~sh
-p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples/should_fail --judge fake --json
+p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples/should_fail --judge fake --json --trust-checks
 p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples/should_pass --plan
 p2b report tests/fixtures/runs --aa cfgA --ab cfgA cfgB --format md
 ~~~

@@ -44,6 +44,7 @@ def test_oracle_bundle_separates_stages_and_scores_replay(tmp_path):
             "verify",
             str(bundle / "tests/task"),
             str(artifacts),
+            "--trust-checks",
             "--judge",
             "fake",
             "--json",
