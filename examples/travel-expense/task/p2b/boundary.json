@@ -1,13 +1,13 @@
 {
   "format": 1,
-  "calibrated_at": "2026-12-05T07:08:05.548657Z",
-  "inputs_sha256": "3c3654fc08dce026e54c6df734aa769c5b62bebfc0e5f19b269154fde5e2c113",
+  "calibrated_at": "2026-12-05T07:50:03.900868Z",
+  "inputs_sha256": "db0d07da4587ff8677af163258e891119bc5b123418b6d5a44e45f1a85a681c6",
   "observations": [
     {
       "sample": "alt_correct",
       "task_id": "travel-expense-001",
-      "task_revision": "0a579c05ac6dfa231e228b3c870126b17fb3a0f675cfeca574913c892869b62b",
-      "scoring_revision": "c6141fb91a113d4a2d6ca7decf09345e880afcbf32e01a0167e8fca5ae9a4e84",
+      "task_revision": "114194d72d50e48c2ed35845436898038124d87fb840cf3712c68c85a2136ed5",
+      "scoring_revision": "b835d2098a2f1a1e9cbde4fa8001f6a97ba75a110c3d1b9d5b0549deaaf2b9a1",
       "artifact_sha256": "cd2763d0db0a529f664cec3a407187f63dd3d04dff8aaac601836da489b2e494",
       "side": "inside",
       "judge": "fake",
@@ -30,8 +30,8 @@
     {
       "sample": "should_fail",
       "task_id": "travel-expense-001",
-      "task_revision": "0a579c05ac6dfa231e228b3c870126b17fb3a0f675cfeca574913c892869b62b",
-      "scoring_revision": "c6141fb91a113d4a2d6ca7decf09345e880afcbf32e01a0167e8fca5ae9a4e84",
+      "task_revision": "114194d72d50e48c2ed35845436898038124d87fb840cf3712c68c85a2136ed5",
+      "scoring_revision": "b835d2098a2f1a1e9cbde4fa8001f6a97ba75a110c3d1b9d5b0549deaaf2b9a1",
       "artifact_sha256": "abe85f15505acdc50a05e81663fd6a1ca1bf0a96c6c4740f37512619c876c09b",
       "side": "outside",
       "judge": "fake",
@@ -55,8 +55,8 @@
     {
       "sample": "should_pass",
       "task_id": "travel-expense-001",
-      "task_revision": "0a579c05ac6dfa231e228b3c870126b17fb3a0f675cfeca574913c892869b62b",
-      "scoring_revision": "c6141fb91a113d4a2d6ca7decf09345e880afcbf32e01a0167e8fca5ae9a4e84",
+      "task_revision": "114194d72d50e48c2ed35845436898038124d87fb840cf3712c68c85a2136ed5",
+      "scoring_revision": "b835d2098a2f1a1e9cbde4fa8001f6a97ba75a110c3d1b9d5b0549deaaf2b9a1",
       "artifact_sha256": "2ac563e5e23bb7e65fcf13de7d294370551c87ac8c9fbae8732daa0ee3a82cb7",
       "side": "inside",
       "judge": "fake",
@@ -79,8 +79,8 @@
     {
       "sample": "adjacent",
       "task_id": "travel-expense-002",
-      "task_revision": "357f594fd843087fe9ed7d25fef419c73396e6eaf281664134c74782ea18328e",
-      "scoring_revision": "2e92f672616ebff8ca84a47c3586962120a31a8c22c8df4ccb5f1ad259c907ba",
+      "task_revision": "f23976ff44552c27af9baa15e8a25c557480188a2d51612fd321afd557f99612",
+      "scoring_revision": "0b73c683f049c765c6a258c59dd8bab47b11564c71bc297b0ad1946247f507d5",
       "artifact_sha256": "1a887b780e377868df68a2b405d9c45cd11afc85f3f1fb3da6805049047cd4b9",
       "side": "inside",
       "judge": "fake",
