@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.2.0a4
+
+- Add `tools: sandboxed` to let native clients read files, compute and save artifacts through a workspace-scoped MCP server. Existing tasks default to document mode.
+- Record tool policies and tool activity, terminate process trees on timeout and stop a batch on a boundary violation. Optional Python scripts run inside a local, offline Docker worker.
+- Supply a synthetic tool-using expense task and a reproducible Linux trial using a local model with the Claude Code and OpenCode clients. [Tool execution and limits](docs/workspace.md)
+
+## v0.2.0a3
+
+- Add Claude Code, OpenCode and Antigravity adapters for native trace import, snapshots, document tasks and independent judging.
+- Read OpenCode v2 exports through the official session command and capture actual model IDs from CLI-reported evidence.
+- Support explicit numeric loopback model endpoints for Claude Code and OpenCode, with local endpoint disclosure and temporary profiles.
+- Audit blind transcripts through the selected harness importer. Include three synthetic session formats, offline interoperability tests and opt-in real CLI smoke trials.
+
 ## v0.2.0a1
 
 - Require enough observations, a two-sided Fisher exact p-value ≤ 0.05, and an A/B rate difference exceeding A/A spread for a directional comparison.
