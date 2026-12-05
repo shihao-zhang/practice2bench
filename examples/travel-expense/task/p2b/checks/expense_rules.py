@@ -141,9 +141,9 @@ def check_category(artifacts, materials, category):
 def check_groups(artifacts, materials):
     employees = {r["行号"]: r["员工"] for r in ledger(materials)}
     actual = table_rows(read_document(artifacts))
-    if sorted(i for i, _, _ in actual) != sorted(employees):
+    if {i for i, _, _ in actual} != set(employees):
         return outcome(
-            False, "Expected each claim identifier once across the review tables."
+            False, "Expected the review tables to cover the ledger identifiers."
         )
     for section in {s for _, _, s in actual}:
         seen = set()

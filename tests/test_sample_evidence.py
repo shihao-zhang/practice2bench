@@ -142,7 +142,9 @@ def test_calibration_plan_and_actual_boundary_evidence_match(task):
 
 def test_published_sample_coverage_golden():
     view = boundary_view(TASK, validate_pack(TASK, persist=False))
-    assert view["calibrated_at"]
+    assert view["calibrated_at"] and view["independent_alternatives"] == [
+        "alt_anthropic"
+    ]
     lines = diagnostic_lines({"boundary_coverage": [view]})
     text = "\n".join(value for _, value in lines) + "\n"
     assert text == (ROOT / "tests/fixtures/boundary.golden.txt").read_text("utf8")
