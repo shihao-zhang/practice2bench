@@ -187,8 +187,7 @@
       "additionalProperties": false,
       "properties": {
         "agent": {
-          "const": "codex",
-          "default": "codex",
+          "pattern": "^[a-z][a-z0-9-]*$",
           "title": "Agent",
           "type": "string"
         },

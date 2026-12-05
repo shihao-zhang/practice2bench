@@ -7,17 +7,18 @@ from pathlib import Path
 from typing import Any
 
 from .core import build_report
+from .diagnostics import diagnostic_lines
 
 
 def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     parser = subparsers.add_parser(
-        "report", help="Inspect runs and compare configurations"
+        "report", help="Inspect runs and compare combinations"
     )
     parser.add_argument("runs", type=Path, nargs="+")
     parser.add_argument(
-        "--aa", metavar="CONFIG", help="Reference configuration for repeated runs"
+        "--aa", metavar="COMBO", help="Reference combination for repeated runs"
     )
-    parser.add_argument("--ab", nargs=2, metavar=("CONFIG_A", "CONFIG_B"))
+    parser.add_argument("--ab", nargs="+", metavar="COMBO")
     parser.add_argument(
         "--baseline-runs",
         type=Path,
@@ -30,7 +31,7 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
 
 
 def handle(args: argparse.Namespace) -> dict[str, Any] | str:
-    ab = (args.ab[0], args.ab[1]) if args.ab else None
+    ab = tuple(args.ab) if args.ab else None
     result = build_report(
         args.runs, aa=args.aa, ab=ab, baseline_roots=args.baseline_runs
     )
@@ -56,8 +57,11 @@ def render(result: dict[str, Any], fmt: str) -> str:
         "B worse": "B 更差",
         "inconclusive": "差异不足以判断",
     }
+    for alert in result.get("alerts", []):
+        sections.append(("p", f"{alert['reason']} — {alert['action']}"))
     for task in result["tasks"]:
         sections.append(("h2", task["id"]))
+        sections.extend(diagnostic_lines(task))
         for cfg, counts in task["configurations"].items():
             sections.append(("item", _record_line(cfg, counts)))
         if aa := task["aa"]:
@@ -72,7 +76,7 @@ def render(result: dict[str, Any], fmt: str) -> str:
                 )
             )
             sections.append(("p", "Baseline source — " + aa["source"] + "."))
-        if ab := task["ab"]:
+        for ab in task["comparisons"]:
             sections.append(("h3", "A/B comparison"))
             sections.append(
                 (
@@ -91,10 +95,27 @@ def render(result: dict[str, Any], fmt: str) -> str:
                 "same_effective_configuration": "有效配置相同，差异不足以归因。",
                 "insufficient_samples": "样本不足。A/B 各需 5 次有效运行，A/A 至少 4 次。",
                 "not_significant": "检验不显著。",
+                "suspect_task": "该题待专家复核，已移出比较。",
                 "within_aa_spread": "差异未超出 A/A 波动。",
             }
             if reason := reasons.get(ab.get("reason", "")):
                 sections.append(("p", reason))
+            if changes := ab.get("changes"):
+                for key, values in changes["fields"].items():
+                    sections.append(("item", f"{key} — {values['a']} → {values['b']}"))
+                if files := changes["snapshot_files"]:
+                    sections.append(
+                        ("item", "Changed snapshot files — " + ", ".join(files))
+                    )
+                sections.append(("p", "Interpretation — " + changes["interpretation"]))
+            if len(task["comparisons"]) > 1:
+                ref = ab["reference"]
+                sections.append(
+                    (
+                        "p",
+                        f"Reference {ref['config']} — {ref['counts']['passed']}/{ref['counts']['eligible']} eligible, spread {ref['observed_spread'] or 'unavailable'}",
+                    )
+                )
         sections.append(("h3", "Critical failures"))
         if not task["critical_failures"]:
             sections.append(("p", "None recorded."))
@@ -108,6 +129,17 @@ def render(result: dict[str, Any], fmt: str) -> str:
             if run["phase"] == "baseline":
                 title += " · A/A baseline"
             sections.append(("h4", title))
+            if info := run.get("combination"):
+                sections.append(
+                    (
+                        "p",
+                        (
+                            f"Harness {info.get('harness')} {info.get('harness_version')} · "
+                            f"requested {info.get('requested_model')} · actual {info.get('actual_model') or 'unreported'} · "
+                            f"vendor {info.get('model_vendor') or 'unknown'} · {info.get('phase')} #{info.get('sequence')}"
+                        ),
+                    )
+                )
             if run["reason"]:
                 sections.append(("p", run["reason"]))
             for entry in run["criteria"]:

@@ -16,4 +16,15 @@ p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples
 p2b verify examples/travel-expense/task-adjacent examples/travel-expense/task-adjacent/p2b/samples/should_pass --judge fake --trust-checks
 ~~~
 
+## A counterexample from an independent model
+
+OpenCode running Qwen3-4B on the adjacent city task produced a document with the correct printed total of ¥1,940. It incorrectly assigned ¥0 to the R05 allowance, so its unique payable rows add up to ¥1,840. The earlier total checker only compared the printed figure with the expected sum. This model-generated error exposed a gap in the verifier. The document is preserved verbatim as a negative sample. Its metadata identifies the model, harness, vendor, prompt digest and task revision used during generation. [Original submission](task-adjacent/p2b/samples/inconsistent_total/review.md) · [Provenance](task-adjacent/p2b/samples/origins.json)
+
+The updated checker requires every ledger ID to have a consistent payable amount equal to its entitlement, and requires the stated total to equal the sum of the itemized amounts. It joins rows from separately labelled tables by ID, including a table for pending items. All three packs have been re-frozen with the new check digest. Regrade older artifacts against this revision when comparing runs. The original rubric statement still describes the amount derived from the itemized decisions.
+
+~~~sh
+p2b verify examples/travel-expense/task-adjacent examples/travel-expense/task-adjacent/p2b/samples/inconsistent_total --judge fake --trust-checks --json
+p2b pack calibrate examples/travel-expense/task --adjacent-task examples/travel-expense/task-adjacent --judge fake --trust-checks
+~~~
+
 The fake decisions are keyed by submitted content. Copying a correct document to a directory named `should_fail` preserves its recorded decision. A new document without a recording requires a live judge or human review. The candidate and the pending-invoice alternative both total ¥1,740. The adjacent answer totals ¥1,940. [Run the example](../../README.en.md) · [Harbor preparation](../../docs/harbor.md)
