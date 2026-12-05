@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from practice2bench.harness.base import Invocation
+from practice2bench.harness.base import Invocation, SandboxCapability
 from practice2bench.harness.document import (
     DocumentCLI,
     InvocationError,
@@ -103,6 +103,7 @@ class ClaudeCode(DocumentCLI):
         env = portable_env()
         env.update(
             CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
+            ENABLE_TOOL_SEARCH="false",
             CLAUDE_CODE_DISABLE_AUTO_MEMORY="1",
         )
         with tempfile.TemporaryDirectory(prefix="p2b-claude-") as tmp:
@@ -138,6 +139,13 @@ class ClaudeCode(DocumentCLI):
         usage = obj.get("modelUsage")
         model = only_model(list(usage)) if isinstance(usage, dict) else None
         return Invocation(text, model, obj.get("usage"))
+
+    run_workspace = run
+
+    def sandbox_capability(self) -> SandboxCapability:
+        return SandboxCapability(
+            True, True, "Claude Code empty built-in tool set, strict workspace-only MCP"
+        )
 
 
 adapter = ClaudeCode()

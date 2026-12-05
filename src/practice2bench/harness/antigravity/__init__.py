@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from practice2bench.harness.base import CapabilityUnavailable, Invocation
+from practice2bench.harness.base import Invocation, SandboxCapability
 from practice2bench.harness.document import (
     DocumentCLI,
     InvocationError,
@@ -61,7 +61,7 @@ def _override() -> dict[str, Any]:
     return opts
 
 
-def _gate(profile: Path) -> Path:
+def _gate(profile: Path, mcp: dict[str, Any] | None = None) -> Path:
     config = profile / ".gemini/config"
     config.mkdir(parents=True)
     gate = config / "p2b_gate.py"
@@ -70,6 +70,11 @@ def _gate(profile: Path) -> Path:
         command = f'"{sys.executable}" -I "{gate}"'
     else:
         command = shlex.join([sys.executable, "-I", str(gate)])
+    if mcp:
+        command += " workspace"
+        (config / "mcp_config.json").write_bytes(
+            json.dumps({"mcpServers": {"p2b": mcp}}).encode()
+        )
     hook = {"type": "command", "command": command, "timeout": 10}
     spec = {
         "p2b": {
@@ -82,7 +87,9 @@ def _gate(profile: Path) -> Path:
     return gate.with_suffix(".jsonl")
 
 
-def _result(raw: bytes, profile: Path, gate_log: Path) -> Invocation:
+def _result(
+    raw: bytes, profile: Path, gate_log: Path, *, workspace: bool = False
+) -> Invocation:
     responses = [
         row["result"]
         for row in rows(raw)
@@ -106,16 +113,21 @@ def _result(raw: bytes, profile: Path, gate_log: Path) -> Invocation:
     if not any(e.get("event") == "PreInvocation" for e in events):
         raise InvocationError("tool_policy_unverified")
     models = []
-    denied = [e.get("tool") for e in events if e.get("decision") == "deny"]
+    checked_tools = [
+        e.get("tool")
+        for e in events
+        if e.get("decision") == "deny"
+        or (workspace and e.get("decision") == "auto_approve")
+    ]
     for step in rows(path.read_bytes()):
         if step.get("type") == "PLANNER_RESPONSE" and step.get("model"):
             models.append(str(step["model"]))
         for call in step.get("tool_calls") or []:
             name = call.get("name")
             if name != "finish":
-                if name not in denied:
+                if name not in checked_tools:
                     raise InvocationError("tool_policy_unverified")
-                denied.remove(name)
+                checked_tools.remove(name)
     return Invocation(
         output_text(answer.get("response")), only_model(models), answer.get("usage")
     )
@@ -159,17 +171,18 @@ class Antigravity(DocumentCLI):
         runtime: dict[str, Any],
         mcp: dict[str, Any] | None = None,
     ) -> Invocation:
-        if mcp:
-            raise CapabilityUnavailable("Workspace tools require the sandboxed runner")
         cli = self.executable()
         options = {**_preferences(runtime), **_override()}
         options["permissions"] = {"deny": [f"{op}(*)" for op in _REGULAR_OPERATIONS]}
+        if mcp:
+            options["permissions"]["deny"].remove("mcp(*)")
+            options["permissions"]["allow"] = ["mcp(p2b/*)"]
         with tempfile.TemporaryDirectory(
             prefix="p2b-agy-", ignore_cleanup_errors=True
         ) as temp:
             root = Path(temp)
             profile = root / "profile"
-            gate = _gate(profile)
+            gate = _gate(profile, mcp)
             workspace = root / "workspace"
             (workspace / ".git").mkdir(parents=True)
             env = portable_env()
@@ -203,7 +216,16 @@ class Antigravity(DocumentCLI):
                 cwd=workspace,
                 env=env,
             )
-            return _result(raw, profile, gate)
+            return _result(raw, profile, gate, workspace=mcp is not None)
+
+    run_workspace = run
+
+    def sandbox_capability(self) -> SandboxCapability:
+        return SandboxCapability(
+            True,
+            True,
+            "Antigravity private profile, permission and PreToolUse gates with workspace-only MCP",
+        )
 
 
 adapter = Antigravity()

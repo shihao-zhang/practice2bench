@@ -23,6 +23,7 @@ from practice2bench.harness.snapshot import (
     safe_file,
     save_snapshot,
 )
+from practice2bench.workspace.process import run_tree
 
 
 class InvocationError(ValueError):
@@ -42,14 +43,12 @@ def checked(
     if timeout <= 0:
         raise TimeoutError("timeout")
     try:
-        result = subprocess.run(
+        result = run_tree(
             command,
             input=data,
-            capture_output=True,
             timeout=timeout,
-            cwd=cwd,
-            env=env,
-            check=False,
+            cwd=cwd or Path.cwd(),
+            env=env if env is not None else portable_env(),
         )
     except subprocess.TimeoutExpired:
         raise TimeoutError("timeout") from None
