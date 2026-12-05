@@ -1,0 +1,76 @@
+name: Harbor oracle acceptance
+on:
+  push:
+    branches: [codex/harbor-oracle-evidence]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - name: Prepare independent runtimes
+        run: |
+          uv sync --locked --python 3.12
+          uv tool install --python 3.12 harbor==0.28.0
+          docker version
+          docker compose version
+      - name: Exercise the primary and adjacent task in Docker
+        run: |
+          uv run --locked python - <<'PY'
+          import hashlib, importlib.util, json, os, shutil, subprocess
+          from pathlib import Path
+
+          spec = importlib.util.spec_from_file_location('builder', 'scripts/harbor_bundle.py')
+          builder = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(builder)
+          evidence = Path('evidence')
+          evidence.mkdir()
+          base = Path('examples/travel-expense').resolve()
+          root = Path(os.environ['RUNNER_TEMP']) / 'oracle'
+          root.mkdir()
+          summary = []
+          for label in ('task','task-adjacent'):
+              builder.EXAMPLE = base / label
+              for sample, expected in (('should_pass',1),('should_fail',0)):
+                  name = label + '-' + sample.replace('_','-')
+                  bundle = root / 'tasks' / name
+                  builder.prepare(bundle)
+                  original = builder.EXAMPLE / 'p2b/samples' / sample / 'review.md'
+                  shutil.copyfile(original, bundle / 'solution/review.md')
+                  subprocess.run(['harbor','run','-p',str(bundle),'-a','oracle','-e','docker',
+                                  '-o',str(root/'jobs'),'--job-name',name,'-n','1','-k','1','-r','0'],
+                                 check=True)
+                  job = root/'jobs'/name
+                  rewards = list(job.rglob('reward.txt'))
+                  if len(rewards)!=1:
+                      for error in job.rglob('exception.txt'):
+                          print(error.read_text()[-2000:])
+                      raise RuntimeError(f'{name}: expected one verifier reward, got {len(rewards)}')
+                  reward = rewards[0]
+                  value = float(reward.read_text())
+                  verdict = json.loads((reward.parent/'verdict.json').read_bytes())
+                  assert value == expected, (name,value)
+                  assert verdict['outcome'] == ('pass' if expected else 'valid_fail')
+                  assert len(verdict['criteria']) == 6
+                  result = json.loads((reward.parent.parent/'result.json').read_bytes())
+                  assert result.get('exception_info') is None, result.get('exception_info')
+                  assert result['verifier_result']['rewards']['reward'] == expected, result['verifier_result']
+                  row = dict(task=label,sample=sample,reward=value,outcome=verdict['outcome'],
+                             artifact_sha256=hashlib.sha256(original.read_bytes()).hexdigest(),
+                             critical=verdict['critical_failures'],revision=verdict['rubric_revision'])
+                  print(json.dumps(row,sort_keys=True))
+                  summary.append(row)
+                  shutil.copyfile(reward.parent/'verdict.json', evidence/f'{name}-verdict.json')
+                  shutil.copyfile(reward,evidence/f'{name}-reward.txt')
+          (evidence/'summary.json').write_text(json.dumps(summary,indent=2,sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harbor-oracle-evidence
+          path: evidence
+          if-no-files-found: error
