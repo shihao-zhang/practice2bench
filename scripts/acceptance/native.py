@@ -97,7 +97,7 @@ def prove_tool_loop(harness, temp):
     work = temp / "small"
     work.mkdir()
     amounts = [secrets.randbelow(300) + 50 for _ in range(2)]
-    (work / "claims.csv").write_text("price\\n" + "".join(f"{x}\\n" for x in amounts))
+    (work / "claims.csv").write_text("price\n" + "".join(f"{x}\n" for x in amounts))
     model = "qwen3-8b"
     runtime = {"model": model, "local_endpoint": server}
     if harness == "opencode":
@@ -144,6 +144,16 @@ def trial(harness, mode, temp, adjacent=False):
     meta = json.loads((folder / "meta.json").read_text())
     verdict = json.loads((folder / "verdict.json").read_text())
     log = folder / "tool-events.jsonl"
+    if log.is_file():
+        for line in log.read_text().splitlines():
+            event = json.loads(line)
+            if event["status"] != "ok":
+                print(
+                    "Synthetic tool error",
+                    event["tool"],
+                    event.get("error"),
+                    event["args"],
+                )
     sequence = (
         [json.loads(row)["tool"] for row in log.read_text().splitlines()]
         if log.exists()
