@@ -1,5 +1,6 @@
 """A correct printed total must agree with the itemized payable amounts."""
 
+import runpy
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,23 @@ from practice2bench.verify.judge import FakeJudge
 from practice2bench.verify.service import verify_task
 
 BASE = Path(__file__).resolve().parents[1] / "examples/travel-expense"
+
+
+def test_grouping_accepts_a_separate_pending_table_but_rejects_split_employees(
+    tmp_path,
+):
+    task = BASE / "task"
+    check = runpy.run_path(str(task / "p2b/checks/expense_rules.py"))["check_groups"]
+    material = task / "environment/materials"
+    independent = task / "p2b/samples/alt_anthropic"
+    assert (independent / "review.md").read_text("utf8").count("| R08 |") == 2
+    assert check(independent, material)["status"] == "met"
+    lines = (task / "p2b/samples/should_pass/review.md").read_text("utf8").splitlines()
+    first = next(i for i, line in enumerate(lines) if "| R02 |" in line)
+    later = next(i for i, line in enumerate(lines) if "| R03 |" in line)
+    lines[first], lines[later] = lines[later], lines[first]
+    (tmp_path / "review.md").write_bytes(("\n".join(lines) + "\n").encode())
+    assert check(tmp_path, material)["status"] == "unmet"
 
 
 def test_independent_qwen_counterexample():
