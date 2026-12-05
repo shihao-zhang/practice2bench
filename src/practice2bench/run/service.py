@@ -48,7 +48,7 @@ from practice2bench.verify.judge import (
     regular_files,
     select_judge,
 )
-from practice2bench.verify.service import planned_judging, verify_task
+from practice2bench.verify.service import finalize_verdict, planned_judging, verify_task
 
 
 def timestamp() -> str:
@@ -336,6 +336,8 @@ def run_batch(
     fake_judge: bool = False,
 ) -> dict[str, Any]:
     """Compatibility entry point for a single snapshot."""
+    if not plan_only:
+        require_trusted_checks(task, trust_checks)
     return run_combos(
         task,
         [Combo.from_snapshot(config)],
@@ -467,6 +469,10 @@ def run_combos(
                     break
             for trial in pending:
                 _grade(task, trial, grader, deadline)
+            blocked = getattr(grader, "blocked_reason", None)
+            for trial in pending:
+                if blocked:
+                    finalize_verdict(trial.verdict, blocked)
                 rows.append(_publish(trial, out))
         return {"batch_id": batch_id, "requested_runs": total, "runs": rows}
 

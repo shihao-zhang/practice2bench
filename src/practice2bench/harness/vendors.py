@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Sequence
 from pathlib import Path
@@ -35,7 +36,7 @@ def model_vendor(model: str | None) -> str | None:
     known = _known(model)
     if known:
         return known
-    path = Path.home() / ".p2b" / "vendors.yaml"
+    path = Path(os.environ.get("P2B_HOME", Path.home() / ".p2b")) / "vendors.yaml"
     if not path.exists():
         return None
     mapping = yaml.safe_load(path.read_text(encoding="utf-8"))

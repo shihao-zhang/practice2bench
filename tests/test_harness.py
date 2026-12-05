@@ -136,6 +136,7 @@ def test_vendor_mapping_is_by_model_and_user_extensions_are_exact(
     tmp_path, monkeypatch
 ):
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    monkeypatch.delenv("P2B_HOME", raising=False)
     path = tmp_path / ".p2b/vendors.yaml"
     path.parent.mkdir()
     path.write_text("private/router-1: Google\ngpt-test: pretend\nunpinned: pretend\n")
@@ -287,6 +288,43 @@ def test_later_actual_subject_constrains_entire_batch(
     alert = report["alerts"][0]
     assert alert["reason"] == "judge_vendor_conflict" and len(alert["runs"]) == 2
     assert "different model vendor" in alert["action"]
+
+
+def test_changed_judge_vendor_retracts_earlier_decisions(
+    profile, task, tmp_path, monkeypatch
+):
+    path = combo(profile, "gpt-test")
+    stub(monkeypatch, task)
+    invoke = adapter.run
+    actual = iter(("claude-original", "gpt-unexpected"))
+
+    def redirected(*args, **kwargs):
+        result = invoke(*args, **kwargs)
+        if "criterion" in json.loads(args[0]):
+            return Invocation(result.text, next(actual))
+        return result
+
+    monkeypatch.setattr(adapter, "run", redirected)
+    out = tmp_path / "runs"
+    batch = cli(
+        "run",
+        task,
+        "--trust-checks",
+        "--combo",
+        path,
+        "--judge",
+        "codex:claude-requested",
+        "--runs",
+        "2",
+        "--out",
+        out,
+    )
+    assert all(row["outcome"] == "undecidable" for row in batch["runs"])
+    for row in batch["runs"]:
+        verdict = json.loads((out / row["run_id"] / "verdict.json").read_bytes())
+        assert verdict["criteria"][1]["reason"] == "judge_vendor_conflict"
+        assert len(verdict["data_flow_plan"]["requests"]) == 1
+        assert verdict["judge_faults"][0]["reason"] == "judge_vendor_conflict"
 
 
 def test_versions_checked_before_first_judge_and_sut(

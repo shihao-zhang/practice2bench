@@ -1,5 +1,7 @@
-"""Compatibility import for pre-adapter callers."""
+"""Compatibility module for pre-adapter callers."""
 
-from practice2bench.harness.codex.trace import import_codex
+import sys
 
-__all__ = ["import_codex"]
+from practice2bench.harness.registry import legacy_module
+
+sys.modules[__name__] = legacy_module("trace")

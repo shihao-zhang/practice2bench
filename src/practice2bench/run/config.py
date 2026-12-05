@@ -1,7 +1,7 @@
-"""Compatibility module for pre-adapter snapshot callers."""
+"""Compatibility module for pre-adapter callers."""
 
 import sys
 
-from practice2bench.harness.codex import config
+from practice2bench.harness.registry import legacy_module
 
-sys.modules[__name__] = config
+sys.modules[__name__] = legacy_module("config")

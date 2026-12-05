@@ -1,7 +1,7 @@
-"""Compatibility module for the original native process adapter."""
+"""Compatibility module for pre-adapter callers."""
 
 import sys
 
-from practice2bench.harness.codex import process
+from practice2bench.harness.registry import legacy_module
 
-sys.modules[__name__] = process
+sys.modules[__name__] = legacy_module("process")
