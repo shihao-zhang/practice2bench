@@ -160,6 +160,16 @@ def test_boundary_and_origin_schemas():
         )
 
 
+def test_adjacent_checker_change_requires_separate_calibration(tmp_path):
+    variant = tmp_path / "adjacent"
+    shutil.copytree(ADJACENT, variant)
+    check = variant / "p2b/checks/total.py"
+    check.write_bytes(check.read_bytes() + b"\n# Changed implementation.\n")
+    validate_pack(variant)
+    with pytest.raises(ValueError, match="different deterministic check"):
+        calibrate(TASK, adjacent=variant, plan=True)
+
+
 def add_run(
     root,
     name,
@@ -237,6 +247,30 @@ def test_two_vendor_common_failure_excluded_without_hiding_counts(tmp_path):
     )
     assert len(report["critical_failures"]) == 3
     assert "启发式" in render(result, "md") and "疑似题目问题" in render(result, "html")
+
+
+def test_report_exposes_the_captured_sample_revision(tmp_path):
+    frozen = validate_pack(TASK, persist=False)
+    view = boundary_view(TASK, frozen)
+    add_run(
+        tmp_path,
+        "one",
+        combo="A",
+        vendor="openai",
+        coverage=view,
+        revision=frozen["revision_sha256"],
+    )
+    report = build_report([tmp_path])
+    captured = report["tasks"][0]["boundary_coverage"][0]
+    assert captured["pack_revision"] == frozen["revision_sha256"]
+    assert captured["criteria"] == view["criteria"]
+    variant = next(o for o in captured["observations"] if o["sample"] == "adjacent")
+    assert (
+        variant["task_revision"]
+        == validate_pack(ADJACENT, persist=False)["revision_sha256"]
+    )
+    page = render(report, "html")
+    assert "边界覆盖" in page and "独立盲标" in page and "需人工复核" in page
 
 
 @pytest.mark.parametrize(

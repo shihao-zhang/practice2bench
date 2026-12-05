@@ -150,6 +150,8 @@ def diagnostic_lines(task: dict[str, Any]) -> list[tuple[str, str]]:
                 lines.append(("p", "独立正例被拒绝，请复核 · " + ", ".join(rejected)))
             if "sample_calibration_stale" in view["warnings"]:
                 lines.append(("p", "样本或判据已变更，请重新校准。"))
+            if unmeasured := view.get("unmeasured_samples"):
+                lines.append(("p", "尚未校准的对照 · " + ", ".join(unmeasured)))
             if view["unexpected_acceptances"]:
                 lines.append(
                     (

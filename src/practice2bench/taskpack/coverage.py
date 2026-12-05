@@ -15,6 +15,7 @@ from .models import Criterion, Digest, Identifier, Model
 from .pack import read_criteria, read_task, validate_pack
 from .samples import SAMPLES, SampleOrigins, read_origins, sample_digest
 from .storage import bundled_path, digest, fingerprint, load_json, pack_lock, write_json
+from .trust import check_files
 
 COVERAGE = "p2b/boundary.json"
 Side = Literal["inside", "outside"]
@@ -113,6 +114,21 @@ def boundary_view(task: Path, frozen: dict[str, Any]) -> dict[str, Any]:
             if o.sample in independents and o.outcome == "valid_fail"
         ),
         "origins": frozen["samples"]["origins"],
+        "observations": [
+            o.model_dump(
+                include={
+                    "sample",
+                    "task_id",
+                    "task_revision",
+                    "scoring_revision",
+                    "artifact_sha256",
+                    "side",
+                    "outcome",
+                    "judge",
+                }
+            )
+            for o in obs
+        ],
         "criteria": [_describe(c, obs) for c in read_criteria(task)],
         "unexpected_acceptances": sorted(
             o.sample for o in obs if o.side == "outside" and o.outcome == "pass"
@@ -139,6 +155,7 @@ def _meaning(criterion: Criterion) -> dict[str, Any]:
             "basis",
             "statement",
             "method",
+            "check",
             "weight",
             "clarifiable",
         }
@@ -168,6 +185,8 @@ def _examples(
         variant_rules = {c.id: _meaning(c) for c in read_criteria(adjacent)}
         if primary_rules != variant_rules:
             raise ValueError("Adjacent task has different criterion definitions")
+        if check_files(task) != check_files(adjacent):
+            raise ValueError("Adjacent task has different deterministic check files")
         kind = "should_pass" if side == "inside" else "should_fail"
         examples.append(
             Example(
