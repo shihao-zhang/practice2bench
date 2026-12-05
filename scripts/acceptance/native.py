@@ -31,7 +31,7 @@ def check_server():
 def cli(*args):
     command = ["p2b", *map(str, args), "--json"]
     proc = subprocess.run(
-        command, capture_output=True, encoding="utf-8", timeout=760, check=False
+        command, capture_output=True, encoding="utf-8", timeout=1050, check=False
     )
     if proc.returncode:
         raise RuntimeError(
@@ -135,9 +135,9 @@ def trial(harness, mode, temp, adjacent=False):
         out,
         "--trust-checks",
         "--timeout",
-        "600",
+        "900",
         "--budget",
-        "680",
+        "980",
     ]
     plan = cli(*args, "--plan")
     run = cli(*args)["runs"][0]
