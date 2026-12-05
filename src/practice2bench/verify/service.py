@@ -50,7 +50,8 @@ def _revision(task: Path, frozen: str, criteria: list[Criterion], judge: Judge) 
             judge.name,
             judge.service,
             getattr(judge, "model", None),
-            getattr(judge, "expected_version", None),
+            getattr(judge, "prepared_version", None)
+            or getattr(judge, "expected_version", None),
             getattr(judge, "runtime", None),
             judge.recordings if isinstance(judge, FakeJudge) else None,
         ]
@@ -142,6 +143,7 @@ def verify_task(
     plan: bool = False,
     deadline: float | None = None,
     trust_checks: bool = False,
+    record_preflight_fault: bool = False,
 ) -> dict[str, Any]:
     if not plan:
         require_trusted_checks(task, trust_checks)
@@ -161,6 +163,17 @@ def verify_task(
     if plan:
         return flow
 
+    fault = None
+    if flow["requests"] and isinstance(judge, HarnessJudge):
+        try:
+            judge.ensure_version()
+        except (OSError, ValueError, RuntimeError) as exc:
+            if not record_preflight_fault:
+                raise
+            # Preserve checks on a completed SUT if the judge changes mid-batch.
+            fault = getattr(exc, "kind", "judge_version_probe_failed")
+            flow["preflight_error"] = fault
+
     # A non-eligible sample can still be inspected and debugged. The resulting
     # run is ineligible for an ability score, regardless of individual checks.
     revision = _revision(task, summary["revision_sha256"], criteria, judge)
@@ -174,6 +187,8 @@ def verify_task(
         raw = ""
         try:
             if criterion.method == "judged":
+                if fault:
+                    raise JudgeFailure(fault)
                 if blocked := getattr(judge, "blocked_reason", None):
                     result = CheckResult(status="undecidable", reason=blocked)
                 else:
@@ -230,6 +245,7 @@ def verify_task(
         "errors": errors,
         "criteria": rows,
         "data_flow_plan": flow,
+        "judge_harness_version": getattr(judge, "prepared_version", None),
         "judge_actual_models": list(judge.actual_models)
         if isinstance(judge, HarnessJudge)
         else [],

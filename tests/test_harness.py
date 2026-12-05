@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from practice2bench.cli import dispatch
+from practice2bench.cli import dispatch, main
 from practice2bench.harness.base import Invocation
 from practice2bench.harness.codex import adapter, config
 from practice2bench.harness.combo import Combo, TrialIdentity
@@ -384,7 +384,9 @@ def test_versions_checked_before_first_judge_and_sut(
     profile, task, tmp_path, monkeypatch
 ):
     subject = combo(profile, "gpt-test")
-    judge = HarnessJudge(adapter, "claude-test", ("gpt-test",))
+    judge = HarnessJudge(
+        adapter, "claude-test", ("gpt-test",), expected_version="test.1"
+    )
     monkeypatch.setattr(adapter, "identify", lambda: "test.2")
     with pytest.raises(ValueError, match="version changed"):
         cli(
@@ -411,3 +413,116 @@ def test_versions_checked_before_first_judge_and_sut(
             "--judge-snapshot",
             profile[0],
         )
+
+
+@pytest.mark.parametrize("sample", ["should_pass", "should_fail"])
+def test_cli_rejects_stale_versions_from_combo_and_adjacent_metadata(
+    profile, task, tmp_path, monkeypatch, capsys, sample
+):
+    path = combo(profile, "claude-test")
+    monkeypatch.setattr(adapter, "identify", lambda: "test.2")
+    calls = stub(monkeypatch, task)
+    artifacts = tmp_path / "artifacts"
+    shutil.copytree(task / "p2b/samples" / sample, artifacts)
+    options = [
+        "verify",
+        str(task),
+        str(artifacts),
+        "--trust-checks",
+        "--judge",
+        "codex:gpt-judge",
+    ]
+    assert main([*options, "--combo", str(path)]) == 2
+    assert json.loads(capsys.readouterr().err)["kind"] == "harness_version_mismatch"
+    (tmp_path / "meta.json").write_text(
+        json.dumps(
+            {
+                "harness": "codex",
+                "harness_version": "test.1",
+                "requested_model": "claude-test",
+            }
+        )
+    )
+    assert main(options) == 2
+    assert json.loads(capsys.readouterr().err)["kind"] == "harness_version_mismatch"
+    assert not calls
+
+
+def test_plan_does_not_probe_an_unavailable_judge(task, tmp_path, monkeypatch):
+    def fail():
+        pytest.fail("a plan queried an executable")
+
+    monkeypatch.setattr(adapter, "identify", fail)
+    path = tmp_path / "artifacts"
+    shutil.copytree(task / "p2b/samples/should_pass", path)
+    (tmp_path / "meta.json").write_text(json.dumps({"requested_model": "claude-test"}))
+    plan = cli("verify", task, path, "--judge", "codex:gpt-judge", "--plan")
+    assert plan["requests"] and plan["harness_version"] is None
+
+
+def test_mid_batch_judge_version_failure_keeps_deterministic_failure(
+    profile, task, tmp_path, monkeypatch
+):
+    path = combo(profile, "claude-test")
+
+    def change_version(prompt, *args, **kwargs):
+        assert "materials" in json.loads(prompt)
+        monkeypatch.setattr(adapter, "identify", lambda: "test.2")
+        document = (task / "p2b/samples/should_fail/review.md").read_text("utf8")
+        return Invocation(json.dumps({"document": document}), "claude-test")
+
+    monkeypatch.setattr(adapter, "run", change_version)
+    out = tmp_path / "batch"
+    batch = cli(
+        "run",
+        task,
+        "--combo",
+        path,
+        "--out",
+        out,
+        "--judge",
+        "codex:gpt-judge",
+        "--trust-checks",
+    )
+    result = json.loads(
+        (out / batch["runs"][0]["run_id"] / "verdict.json").read_bytes()
+    )
+    assert result["outcome"] == "valid_fail"
+    assert result["critical_failures"] == ["total"]
+    assert result["data_flow_plan"]["requests"] == []
+    assert result["judge_faults"] == [
+        {"id": "invoice", "reason": "harness_version_mismatch"}
+    ]
+
+
+def test_unpinned_policy_and_reported_vendor_are_distinct(
+    profile, task, tmp_path, monkeypatch
+):
+    path = combo(profile)
+    calls = stub(monkeypatch, task, actuals={None: "gpt-actual"})
+    out = tmp_path / "batch"
+    args = [
+        "run",
+        task,
+        "--combo",
+        path,
+        "--out",
+        out,
+        "--judge",
+        "codex:gpt-judge",
+        "--trust-checks",
+    ]
+    plan = cli(*args, "--plan")
+    batch = cli(*args)
+    folder = out / batch["runs"][0]["run_id"]
+    meta = json.loads((folder / "meta.json").read_bytes())
+    result = json.loads((folder / "verdict.json").read_bytes())
+    assert meta["actual_model"] == "gpt-actual" and meta["model_vendor"] == "openai"
+    assert meta["requested_model"] == "unpinned" and meta["requested_vendor"] is None
+    assert calls == [("subject", None)]
+    assert result["data_flow_plan"]["requests"] == []
+    assert (
+        plan["grading"]["blocked_reason"]
+        == result["criteria"][1]["reason"]
+        == "judge_vendor_unknown"
+    )

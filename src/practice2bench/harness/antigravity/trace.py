@@ -23,9 +23,11 @@ def import_trace(path: Path) -> Episode:
         content = record.get("content")
         typ = record.get("type")
         if typ == "USER_INPUT" and isinstance(content, str):
+            pending.clear()
             match = re.search("<USER_REQUEST>(.*?)</USER_REQUEST>", content, re.DOTALL)
             trace.text("user", match.group(1).strip() if match else content)
         elif typ == "PLANNER_RESPONSE":
+            pending.clear()
             if isinstance(content, str):
                 trace.text("assistant", content)
             for i, call in enumerate(record.get("tool_calls") or []):
@@ -37,8 +39,8 @@ def import_trace(path: Path) -> Episode:
                 if call["name"] == "finish":
                     trace.structured_answer(call.get("args"))
                 pending.append(call_id)
-        elif typ == "GENERIC" and pending:
-            trace.result(pending.popleft(), content)
+        elif typ in ("GENERIC", "ERROR", "TOOL_RESULT", "TOOL_ERROR") and pending:
+            trace.result(pending.popleft(), content if content is not None else record)
         else:
             trace.raw(record)
     return trace.finish()

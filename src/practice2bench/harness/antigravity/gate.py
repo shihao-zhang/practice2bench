@@ -27,8 +27,15 @@ def workspace_tool(call: dict[str, Any]) -> bool:
     return bool(match and match.group(1) in _TOOLS)
 
 
-def decision(request: dict[str, Any], *, workspace: bool = False) -> dict[str, str]:
+def decision(request: dict[str, Any], *, workspace: bool = False) -> dict[str, Any]:
     if request.get("hookEventName") == "PreInvocation":
+        if not workspace and request.get("invocationNum", 0) == 0:
+            message = (
+                "Document response mode. The user's JSON contains every supplied material inline. "
+                "Use those strings as the complete inputs. Perform any calculation from them in your reasoning. "
+                "Return the requested structured result using finish. All other tools are disabled."
+            )
+            return {"injectSteps": [{"systemMessage": {"systemMessage": message}}]}
         return {}
     tool = request.get("toolCall", {}).get("name")
     if tool == "finish":

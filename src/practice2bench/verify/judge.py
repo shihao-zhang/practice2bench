@@ -202,6 +202,7 @@ class HarnessJudge:
     runtime: dict[str, Any] = field(default_factory=dict)
     actual_models: list[str] = field(default_factory=list, init=False)
     _checked: bool = field(default=False, init=False)
+    prepared_version: str | None = field(default=None, init=False)
     name: str = field(init=False)
     service: str = field(init=False)
 
@@ -209,13 +210,18 @@ class HarnessJudge:
         self.name = self.adapter.name
         self.runtime = {**self.runtime, "model": self.model}
         self.service = provider_for(self.adapter, self.runtime)
-        if not self.blocked_reason:
-            if not isinstance(self.adapter, DocumentHarness):
-                raise CapabilityUnavailable(
-                    f"{self.name} cannot run the document judge"
-                )
-            if self.expected_version is None:
-                self.expected_version = check_version(self.adapter, None)
+
+    def preflight(self) -> None:
+        if not isinstance(self.adapter, DocumentHarness):
+            raise CapabilityUnavailable(f"{self.name} cannot run the document judge")
+        self.prepared_version = check_version(
+            self.adapter, self.expected_version or self.prepared_version
+        )
+
+    def ensure_version(self) -> None:
+        if not self._checked:
+            self.preflight()
+            self._checked = True
 
     @property
     def blocked_reason(self) -> str | None:
@@ -235,12 +241,11 @@ class HarnessJudge:
             ).decode()
         if not isinstance(self.adapter, DocumentHarness):
             raise JudgeFailure("capability_unavailable")
-        if not self._checked:
-            check_version(self.adapter, self.expected_version)
-            self._checked = True
+        self.ensure_version()
         with tempfile.TemporaryDirectory(prefix="p2b-judge-") as tmp:
             try:
-                response = self.adapter.run(
+                invoke = getattr(self.adapter, "judge_document", self.adapter.run)
+                response = invoke(
                     evidence.prompt(),
                     CheckResult.model_json_schema(),
                     Path(tmp),
