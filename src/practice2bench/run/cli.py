@@ -27,6 +27,7 @@ def _run(args: argparse.Namespace) -> dict[str, Any]:
         args.budget,
         plan_only=args.plan,
         fake_judge=args.judge == "fake",
+        trust_checks=args.trust_checks,
     )
 
 
@@ -65,6 +66,11 @@ def register(subparsers: Any) -> None:
         "run", help="run Codex on a task and retain per-run evidence"
     )
     run.add_argument("task", type=Path)
+    run.add_argument(
+        "--trust-checks",
+        action="store_true",
+        help="Allow this external pack's Python checks to execute with your user permissions",
+    )
     run.add_argument("--agent", choices=["codex"], default="codex")
     run.add_argument("--config", type=Path, required=True)
     run.add_argument("--runs", type=int, default=1)

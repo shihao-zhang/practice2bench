@@ -1,6 +1,7 @@
 """Replay the published, explicitly synthetic expert decisions."""
 
 import argparse
+import hashlib
 import json
 import shutil
 import tempfile
@@ -8,7 +9,27 @@ import time
 from pathlib import Path
 from typing import Any
 
-from practice2bench.taskpack.storage import load_yaml, write_yaml
+from practice2bench.taskpack.storage import bundled_path, load_yaml, write_yaml
+
+# These are the only executable example files trusted by this distribution.
+_TRAVEL_CHECKS = {
+    "expense_rules.py": "3e8f61c51aaeae8fc2107e9d9eb5700cf41ccf6968105e13606551c7d5b255b2",
+    "group.py": "58001e4895272c26fd23482f6a094af6a7d4d6e56b98c94b02a7b865c38aafb3",
+    "lodging.py": "8015d0faf09c8d26ee5b99bb33faf2bfe85b035c2f81ad6451fa6e68f22232ed",
+    "meal.py": "ebf5d5ec0ae6ae4f6bf15d753f2b328cc4b6b2d33191f7f64bc44a37d97cc391",
+    "total.py": "be1458b168a4a9ab183ffc584fee1c37f43faea5289272332f7fc1dc1c01f861",
+}
+
+
+def published_checks(source: Path) -> dict[str, bytes]:
+    """Load the exact assessed bytes, without trusting a caller-selected tree."""
+    result: dict[str, bytes] = {}
+    for name, expected in _TRAVEL_CHECKS.items():
+        data = bundled_path(source, f"p2b/checks/{name}").read_bytes()
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError(f"untrusted_checks: published demo check differs: {name}")
+        result[name] = data
+    return result
 
 
 def register(commands: Any) -> None:
@@ -52,6 +73,7 @@ def run(args: argparse.Namespace) -> str | dict[str, Any]:
     original = load_yaml(source / "p2b/task.yaml")
     if original["id"] != "travel-expense-001" or original["family"] != "travel-expense":
         raise ValueError("The demo replays the published synthetic travel family only")
+    checks = published_checks(source)
     out.mkdir(parents=True)
     ep, sl, pack = out / "episode.json", out / "slice", out / "task"
     cli("import", ex / "trace/session.jsonl", "--agent", "codex", "--out", ep)
@@ -95,7 +117,8 @@ def run(args: argparse.Namespace) -> str | dict[str, Any]:
     metadata = load_yaml(task_file)
     metadata["difficulty_source"] = original["difficulty_source"]
     write_yaml(task_file, metadata)
-    shutil.copytree(source / "p2b/checks", pack / "p2b/checks", dirs_exist_ok=True)
+    for name, data in checks.items():
+        (pack / "p2b/checks" / name).write_bytes(data)
     cli("author", "reveal", pack)
     if not cli("author", "context", pack, "--plan")["revealed"]:
         raise ValueError("Candidate was unavailable after reveal")

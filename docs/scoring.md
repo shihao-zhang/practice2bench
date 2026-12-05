@@ -20,7 +20,13 @@ Before changing a configuration, write down the tasks and criteria you expect to
 p2b report ./ab-runs --aa CONFIG_A --ab CONFIG_A CONFIG_B --baseline-runs ./aa-runs --format md
 ```
 
-For each task the v0 heuristic orders the eligible A/A runs by start time, splits them into two halves (the later half gets the extra observation when the count is odd) and takes the absolute difference of their pass rates. This observed spread is a descriptive heuristic. A/B differences inside the spread, including exact ties, yield “差异不足以判断” (`inconclusive`). Outside the spread, the sign gives “B 更好” or “B 更差”. Fewer than two eligible reference runs or an empty A/B denominator also give `inconclusive`. Even a zero spread is only what that small sample observed.
+The report gives a direction only when all three conditions hold.
+
+1. Each A/B group contains at least five eligible outcomes. Its A/A reference contains at least four. Only `pass` and `valid_fail` count.
+2. The two-sided Fisher exact p-value is at most 0.05. Its null hypothesis is equal pass rates with independent observations and fixed margins. The calculation sums the probabilities of tables at least as unlikely as the observed table.
+3. The absolute A/B rate difference exceeds the observed A/A spread. This spread is a descriptive heuristic. Order eligible baseline runs by start time, split them in half, and take the absolute rate difference between the halves. For an odd count the second half gets the extra observation.
+
+Otherwise the report returns `inconclusive` and explains why. It prioritizes identical effective settings, then insufficient samples, a nonsignificant test, and a difference within the baseline spread. It shows the Fisher p-value whenever both groups have observations. For example, 4/4 against 3/4 has p = 1 and insufficient observations. A stable baseline with 5/5 against 0/5 has p ≈ 0.008 and supports a direction. The thresholds live in [statistics.py](../src/practice2bench/report/statistics.py). Correlated runs or repeated comparisons limit the interpretation of a p-value.
 
 `--baseline-runs` may be repeated. Its records must be disjoint from the comparison records and precede them. Their run IDs and phase remain visible, and only the A/B observations enter the A/B rates. Without a separate directory, the report labels the reference as repeated runs from the supplied set. With `--ab`, the default reference configuration is A. When both snapshots produced identical effective settings, their comparison stays inconclusive even when observed rates differ. Earlier records without an effective configuration digest can still be compared by snapshot.
 

@@ -1,0 +1,24 @@
+[
+  {
+    "status": "clean",
+    "transcript_sha256": "276221584ff7f6684c74971ce69106b72ecbef214d3f5e96378aa2638e1aa135",
+    "audited_at": "2026-12-05T07:28:02.047199+00:00",
+    "reveal_cutoff": null,
+    "scanned_records": 44,
+    "undated_records": 44,
+    "ignored_after_reveal": 0,
+    "candidate_fragments": 10,
+    "matched_fragments": 0
+  },
+  {
+    "status": "contaminated",
+    "transcript_sha256": "f136d740b5c4b197acbc7938264583b098f8f1b578725b9a72414a42fde4c31b",
+    "audited_at": "2026-12-05T07:28:02.085514+00:00",
+    "reveal_cutoff": null,
+    "scanned_records": 45,
+    "undated_records": 45,
+    "ignored_after_reveal": 0,
+    "candidate_fragments": 10,
+    "matched_fragments": 1
+  }
+]

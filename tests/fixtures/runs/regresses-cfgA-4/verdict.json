@@ -1,0 +1,18 @@
+{
+  "outcome": "pass",
+  "rubric_revision": "regresses-r1",
+  "criteria": [
+    {
+      "id": "limit",
+      "version": 1,
+      "weight": 1,
+      "basis": "hard_constraint",
+      "status": "met",
+      "reason": "Within limit.",
+      "needs_human_review": false,
+      "violated": false,
+      "scored": true
+    }
+  ],
+  "critical_failures": []
+}

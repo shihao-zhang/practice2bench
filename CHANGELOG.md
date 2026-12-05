@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.0a1
+
+- Require enough observations, a two-sided Fisher exact p-value ≤ 0.05, and an A/B rate difference exceeding A/A spread for a directional comparison.
+- Split authoring into preparation and a fresh blind interview. Export the frozen materials on request and audit the transcript for candidate-only fingerprints.
+- Require per-call permission for external Python checks. The synthetic replay pins the five published files.
+- Preserve a confirmed deterministic hard failure when the judge fails or cannot decide. Record the judge fault separately.
+
 ## 0.1.0 — 2026-12-04
 
 First experimental release. Import local Codex rollouts, manually select a decision interval and attest the material snapshot, conduct blind authoring, freeze traceable criteria, run an isolated document task, and compare per-criterion results. The synthetic travel example includes an original failure, an alternative correct treatment of a missing invoice and an adjacent change of city.

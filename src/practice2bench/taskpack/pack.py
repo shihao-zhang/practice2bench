@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import shutil
 import tempfile
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,7 @@ from .storage import (
     write_text,
     write_yaml,
 )
+from .trust import bind_local_checks, register_origin
 
 STATE_FILE = "p2b/authoring.json"
 TASK_FILE = "p2b/task.yaml"
@@ -165,6 +167,7 @@ def _initialize(
         dest / STATE_FILE,
         {
             "format": 2,
+            "pack_origin": uuid.uuid4().hex,
             **blind_record(dest, candidate, context, excerpt),
             "source": task.source.model_dump(),
             "fidelity": task.fidelity,
@@ -197,6 +200,7 @@ def init_pack(
             dest.mkdir()
             task = _initialize(source, dest, task_id, family, noted_at)
             # Keep the private source location outside the portable task.
+            register_origin(pack, read_state(dest)["pack_origin"])
             write_json(sidecar(pack, "source.json"), {"slice": str(source)})
             dest.rename(pack)
     return {"id": task.id, "family": task.family, "task_dir": str(pack)}
@@ -350,6 +354,7 @@ def _validate(pack: Path, persist: bool) -> dict[str, Any]:
             history=history, first_validated_at=first, revision_sha256=revision
         )
         write_json(pack / STATE_FILE, state)
+        bind_local_checks(pack, state.get("pack_origin"))
     elif (
         state["revision_sha256"] != revision
         or state["first_validated_at"] is None

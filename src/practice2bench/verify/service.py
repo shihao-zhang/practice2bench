@@ -12,6 +12,7 @@ from typing import Any
 from practice2bench.taskpack.deliverables import read_deliverables
 from practice2bench.taskpack.models import Criterion
 from practice2bench.taskpack.pack import read_criteria, validate_pack
+from practice2bench.taskpack.trust import require_trusted_checks
 
 from .judge import (
     CheckResult,
@@ -140,7 +141,10 @@ def verify_task(
     *,
     plan: bool = False,
     deadline: float | None = None,
+    trust_checks: bool = False,
 ) -> dict[str, Any]:
+    if not plan:
+        require_trusted_checks(task, trust_checks)
     judge = CodexJudge() if judge is None else judge
     summary = validate_pack(task, persist=False)
     criteria = read_criteria(task)
@@ -169,6 +173,9 @@ def verify_task(
     critical: list[str] = []
     violations: list[str] = []
     errors: list[dict[str, str]] = []
+    judge_faults: list[dict[str, str]] = []
+    hard_failure = False
+    check_fault = False
     for criterion in criteria:
         remaining = deadline - time.monotonic() if deadline is not None else 30.0
         if remaining <= 0:
@@ -190,6 +197,14 @@ def verify_task(
             kind = "timeout" if isinstance(exc, TimeoutError) else "unavailable"
             errors.append({"id": criterion.id, "reason": kind})
             result = CheckResult(status="undecidable", reason=kind)
+        if result.status == "undecidable" and criterion.method == "judged":
+            judge_faults.append({"id": criterion.id, "reason": result.reason})
+        if (
+            criterion.method == "deterministic"
+            and errors
+            and errors[-1]["id"] == criterion.id
+        ):
+            check_fault = True
         review = criterion.method == "judged" and not criterion.validated
         negative = criterion.weight < 0
         triggered = negative and result.status == "met"
@@ -201,6 +216,11 @@ def verify_task(
         )
         violated = grounded and (triggered or missed)
         if violated:
+            if (
+                criterion.method == "deterministic"
+                and criterion.basis == "hard_constraint"
+            ):
+                hard_failure = True
             violations.append(criterion.id)
             if negative or criterion.basis == "hard_constraint":
                 critical.append(criterion.id)
@@ -220,7 +240,9 @@ def verify_task(
         )
     if deadline is not None and time.monotonic() >= deadline:
         raise TimeoutError("batch_budget")
-    if errors:
+    if summary["scoring_eligible"] and hard_failure and not check_fault:
+        outcome = "valid_fail"
+    elif errors:
         outcome = "infra_error"
     elif (
         not summary["scoring_eligible"]
@@ -240,6 +262,7 @@ def verify_task(
         "scoring_eligible": summary["scoring_eligible"],
         "outcome": outcome,
         "errors": errors,
+        "judge_faults": judge_faults,
         "criteria": rows,
         "critical_failures": critical,
         "data_flow_plan": flow,

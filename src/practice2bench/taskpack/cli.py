@@ -8,6 +8,7 @@ from typing import Any
 
 from .author import author_context, reveal
 from .pack import init_pack, validate_pack
+from .transcript import audit_transcript
 
 
 def _init(args: argparse.Namespace) -> dict[str, Any]:
@@ -19,11 +20,20 @@ def _validate(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _context(args: argparse.Namespace) -> dict[str, Any]:
-    return author_context(args.task_dir, plan=args.plan, recipient=args.recipient)
+    return author_context(
+        args.task_dir,
+        plan=args.plan,
+        recipient=args.recipient,
+        include_materials=args.include_materials,
+    )
 
 
 def _reveal(args: argparse.Namespace) -> dict[str, Any]:
     return reveal(args.task_dir, args.slice)
+
+
+def _audit(args: argparse.Namespace) -> dict[str, Any]:
+    return audit_transcript(args.task_dir, args.transcript, format=args.format)
 
 
 def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -54,6 +64,11 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     )
     context.add_argument("task_dir", type=Path)
     context.add_argument(
+        "--include-materials",
+        action="store_true",
+        help="Include frozen UTF-8 material text for a separate blind interview",
+    )
+    context.add_argument(
         "--plan", action="store_true", help="List disclosures without their contents"
     )
     context.add_argument(
@@ -70,3 +85,11 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
         "--slice", type=Path, help="Original slice if the task has moved"
     )
     opening.set_defaults(handler=_reveal)
+    audit = actions.add_parser(
+        "audit-transcript",
+        help="Audit session B's pre-reveal text against candidate fingerprints",
+    )
+    audit.add_argument("task_dir", type=Path)
+    audit.add_argument("transcript", type=Path)
+    audit.add_argument("--format", choices=["auto", "text", "jsonl"], default="auto")
+    audit.set_defaults(handler=_audit)

@@ -6,6 +6,7 @@ import pytest
 
 from practice2bench.report.cli import render
 from practice2bench.report.core import build_report
+from practice2bench.report.statistics import comparison_decision
 
 FIXTURES = Path(__file__).parent / "fixtures"
 RUNS = FIXTURES / "runs"
@@ -72,7 +73,7 @@ def test_identical_effective_configs_prevent_attribution(tmp_path):
     conclusion = report["tasks"][0]["ab"]
     assert conclusion["conclusion"] == "inconclusive"
     assert conclusion["attribution"] == "same_effective_configuration"
-    assert "相同有效配置，差异不足以归因" in render(report, "md")
+    assert "有效配置相同，差异不足以归因" in render(report, "md")
 
 
 def test_render_escapes_untrusted_output():
@@ -103,7 +104,45 @@ def test_separate_baseline_keeps_AA_runs_out_of_AB_rate(tmp_path):
     result = build_report(roots, ab=("cfgA", "cfgB"), baseline_roots=paths)["tasks"][0]
     assert result["aa"]["counts"]["eligible"] == 2
     assert result["ab"]["a"]["eligible"] == 1
-    assert result["ab"]["conclusion"] == "B better"
+    assert result["ab"]["reason"] == "insufficient_samples"
     assert [row["phase"] for row in result["runs"]].count("baseline") == 2
     with pytest.raises(ValueError, match="separate runs"):
         build_report(roots, ab=("cfgA", "cfgB"), baseline_roots=roots)
+
+
+@pytest.mark.parametrize(
+    "a,b,reason,p",
+    [
+        ((4, 4), (3, 4), "insufficient_samples", 1.0),
+        ((0, 2), (1, 1), "insufficient_samples", 1 / 3),
+        ((5, 5), (2, 5), "not_significant", 0.167),
+        ((5, 5), (0, 5), None, 0.008),
+        ((10, 10), (5, 10), None, 0.033),
+        ((10, 10), (6, 10), "not_significant", 0.087),
+    ],
+)
+def test_six_review_scenarios(a, b, reason, p):
+    counts_a = {"passed": a[0], "eligible": a[1]}
+    counts_b = {"passed": b[0], "eligible": b[1]}
+    baseline = {"counts": counts_a, "observed_spread": "0/1"}
+    result = comparison_decision(counts_a, counts_b, baseline, False)
+    assert result["reason"] == reason
+    assert result["p_value"] == pytest.approx(p, abs=0.0005)
+    assert result["conclusion"] == ("B worse" if reason is None else "inconclusive")
+
+
+@pytest.mark.parametrize(
+    "n,spread,reason",
+    [
+        (3, "0/1", "insufficient_samples"),
+        (4, "1/1", "within_aa_spread"),
+        (4, "0/1", None),
+    ],
+)
+def test_aa_gate_at_four_runs_and_equal_spread(n, spread, reason):
+    a = {"passed": 0, "eligible": 5}
+    b = {"passed": 5, "eligible": 5}
+    baseline = {"counts": {"eligible": n}, "observed_spread": spread}
+    result = comparison_decision(a, b, baseline, False)
+    assert result["reason"] == reason
+    assert result["conclusion"] == ("B better" if reason is None else "inconclusive")

@@ -8,11 +8,14 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
+from .statistics import comparison_decision
+
 OUTCOMES = ("pass", "valid_fail", "timeout", "infra_error", "undecidable")
 HEURISTIC = (
-    "Heuristic v0: split the chronological eligible A/A runs into two halves. "
-    "Compare their absolute pass-rate difference with the absolute A/B difference. "
-    "A tie or missing baseline yields inconclusive."
+    "An A/B direction requires at least 5 eligible observations per group, "
+    "4 eligible A/A observations, and a two-sided Fisher p-value ≤ 0.05. "
+    "The absolute difference must also exceed the spread between the chronological "
+    "A/A halves (a descriptive heuristic)."
 )
 
 
@@ -238,28 +241,19 @@ def build_report(
             difference = (
                 _ratio(b) - _ratio(a) if a["eligible"] and b["eligible"] else None
             )
-            spread = ref["observed_spread"]
-            decision = "inconclusive"
             effective = {r.effective_config for r in compared}
             identical = (
                 len({r.config for r in compared}) == 2
                 and len(effective) == 1
                 and None not in effective
             )
-            if (
-                difference is not None
-                and spread is not None
-                and abs(difference) > Fraction(spread)
-                and not identical
-            ):
-                decision = "B better" if difference > 0 else "B worse"
             comparison = {
                 "config_a": ab[0],
                 "config_b": ab[1],
                 "a": a,
                 "b": b,
                 "difference": _fraction(difference) if difference is not None else None,
-                "conclusion": decision,
+                **comparison_decision(a, b, ref, identical),
                 "attribution": "same_effective_configuration" if identical else None,
             }
         tasks.append(

@@ -61,7 +61,15 @@ def test_revalidation_mid_batch_keeps_original_verifier_and_plan(setup, tmp_path
             return document
 
     batch = service.run_batch(
-        task, config, output, 2, 20, 60, agent=Editor(), fake_judge=True
+        task,
+        config,
+        output,
+        2,
+        20,
+        60,
+        agent=Editor(),
+        fake_judge=True,
+        trust_checks=True,
     )
     assert [row["outcome"] for row in batch["runs"]] == ["pass", "pass"]
     for row in batch["runs"]:
@@ -95,6 +103,14 @@ def test_copy_time_counts_against_batch_budget(setup, tmp_path, monkeypatch):
             pytest.fail("the SUT was invoked after the preparation budget expired")
 
     result = service.run_batch(
-        task, config, tmp_path / "runs", 2, 2, 5, agent=Unexpected(), fake_judge=True
+        task,
+        config,
+        tmp_path / "runs",
+        2,
+        2,
+        5,
+        agent=Unexpected(),
+        fake_judge=True,
+        trust_checks=True,
     )
     assert [row["outcome"] for row in result["runs"]] == ["timeout"]

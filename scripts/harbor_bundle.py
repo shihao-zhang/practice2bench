@@ -8,6 +8,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 
+from practice2bench.demo import published_checks
 from practice2bench.taskpack.pack import validate_pack
 from practice2bench.taskpack.storage import tree
 
@@ -70,7 +71,11 @@ def prepare(output: Path) -> None:
             "p2b/fake-judge.json",
         ):
             copy_file(EXAMPLE / name, verifier / name)
-        for directory in ("p2b/checks", "p2b/failed_output"):
+        checks = verifier / "p2b/checks"
+        checks.mkdir(parents=True)
+        for name, data in published_checks(EXAMPLE).items():
+            (checks / name).write_bytes(data)
+        for directory in ("p2b/failed_output",):
             for name, path in tree(EXAMPLE / directory):
                 if "__pycache__" not in Path(name).parts:
                     copy_file(path, verifier / directory / name)
@@ -113,7 +118,8 @@ def prepare(output: Path) -> None:
         )
         solve.chmod(0o755)
         verify = bundle / "tests/test.sh"
-        copy_file(EXAMPLE / "tests/test.sh", verify)
+        script = (EXAMPLE / "tests/test.sh").read_text("utf-8")
+        write(verify, script.replace("p2b verify ", "p2b verify --trust-checks "))
         verify.chmod(0o755)
         validate_pack(verifier, persist=False)
         bundle.rename(output)

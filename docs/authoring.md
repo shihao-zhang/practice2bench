@@ -5,11 +5,13 @@ Import a Codex Episode, slice the chosen interval, and ask the expert to attest 
 ```sh
 p2b slice attest slice
 p2b pack init slice --id audit-001 --family expense --out task --noted-at 2026-12-01T09:00:00+08:00
-p2b author context task --plan --recipient "my authoring Agent"
-p2b author context task --json --recipient "my authoring Agent"
+p2b author context task --include-materials --plan --recipient "my authoring Agent"
+p2b author context task --include-materials --json --recipient "my authoring Agent"
 ```
 
-Edit `instruction.md`, `p2b/interview.md`, and `p2b/criteria.yaml` during the blind interview. Set the expert's decision about difficulty in `p2b/task.yaml`. Only tasks with full evidence, an explicit attestation, and `domain_judgment` are eligible for scoring. Source and defect anchors are exact, case-sensitive quotes in UTF-8 files. Their paths are relative to `environment/materials/` and `p2b/failed_output/`, respectively.
+Session A prepares the pack and exports the context. The optional `--include-materials` adds the complete frozen UTF-8 text to the material index. Open session B in a fresh workspace with file tools disabled. Give it only the context and the opening prompt from the Skill. Ask the expert for their judgment before sharing the candidate. Keep B's transcript of the input, replies and any tool calls in private storage.
+
+Return B's interview and draft to A. Save `instruction.md`, `p2b/interview.md`, and `p2b/criteria.yaml`. Set the expert's decision about difficulty in `p2b/task.yaml`. Only tasks with full evidence, an explicit attestation, and `domain_judgment` are eligible for scoring. Source and defect anchors are exact, case-sensitive quotes in UTF-8 files. Their paths are relative to `environment/materials/` and `p2b/failed_output/`, respectively.
 
 ```yaml
 - id: invoice
@@ -28,15 +30,20 @@ Edit `instruction.md`, `p2b/interview.md`, and `p2b/criteria.yaml` during the bl
 Use `module.py:check` for deterministic criteria. The trusted Python module belongs in `p2b/checks/`. An empty rubric is a draft. Its creation does not stop the authoring timer.
 
 ```sh
+p2b author audit-transcript task interview.local.txt --json
 p2b author reveal task
 p2b author context task --plan
 p2b author context task --json
 p2b pack validate task --json
 ```
 
+The audit accepts a plain UTF-8 export of the pre-reveal conversation or a Codex rollout JSONL file. Pass `--format text` or `--format jsonl` to override filename detection. For JSONL, nested message/tool strings are examined. Timestamps with UTC offsets at or after the ledger's reveal time are skipped. Undated rows are included. Export the interview before reveal when using plain text.
+
+The audit compares exact line and identifier fingerprints from the frozen candidate after excluding shared evidence. A match records `contaminated` and returns a nonzero exit status. The ledger keeps counts, the transcript digest, and timestamps. Its results concern only the text present in the export. Paraphrases, undisclosed tool reads, and incomplete records limit what a clean audit establishes. Keep the transcript private.
+
 The working source reference lives beside the task in an ignored `.*.local.source.json` file. Keep the original slice until reveal. If the source or task moves, pass `--slice PATH` to reveal. Reveal preserves the original candidate in `solution/candidate/` and makes a working copy in `p2b/samples/should_pass/`. The expert can correct the working copy after reviewing it. Author context identifies the original by its frozen digest even when the two copies diverge. For older packs with just a passing sample, keep the original under `solution/candidate/` before editing the sample.
 
-Context writes to stdout. The receiving Agent and its model provider depend on the program the author uses to read that output. The plan lists the instruction, exact Episode excerpt file, material index and failed outputs, plus the candidate after reveal. Material index entries contain names and hashes. Inspect relevant material files locally before quoting them.
+Context writes to stdout. The receiving Agent and its model provider depend on the program the author uses to read that output. The plan lists the instruction, exact Episode excerpt file, material index and failed outputs, plus the candidate after reveal. Material index entries contain names and hashes. Session B can quote the text embedded by A's explicit material disclosure.
 
 Edit post-reveal criteria with the expert's explicit `basis_available_at_t0` choice. Validation marks changes against the reveal snapshot and checks revisions against the last successful validation. It calculates eligibility and work time in seconds and preserves the initial validation timestamp. The authoring ledger accompanies the pack when it moves. Give a changed material snapshot its own source slice. The named pack files, including the ledger, are ordinary author-owned local data.
 

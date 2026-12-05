@@ -64,6 +64,7 @@ def author_context(
     pack: Path,
     *,
     plan: bool = False,
+    include_materials: bool = False,
     recipient: str = "authoring Agent (stdout; provider configured by the caller)",
 ) -> dict[str, Any]:
     pack = pack.resolve(strict=True)
@@ -71,11 +72,20 @@ def author_context(
     check_blind_inputs(pack, state)
     revealed = state["revealed_at"] is not None
     entries = _files_to_share(pack, state)
+    names = {
+        name.removeprefix(MATERIALS + "/")
+        for role, name, _ in entries
+        if role == "materials_index"
+    }
+    if names != set(state["materials"]):
+        raise ValueError("Material files differ from the frozen snapshot")
     items = [
         {
             "role": role,
             "file": name,
-            "scope": "index only" if role == "materials_index" else "complete",
+            "scope": "index only"
+            if role == "materials_index" and not include_materials
+            else "complete",
             "file_bytes": path.stat().st_size,
         }
         for role, name, path in entries
@@ -91,12 +101,14 @@ def author_context(
     }
     for role, name, path in entries:
         if role == "materials_index":
-            context[role].append(
-                {
-                    "file": name,
-                    "sha256": state["materials"][name.removeprefix(MATERIALS + "/")],
-                }
-            )
+            expected = state["materials"][name.removeprefix(MATERIALS + "/")]
+            member_data = {"file": name, "sha256": expected}
+            if include_materials:
+                data = path.read_bytes()
+                if hashlib.sha256(data).hexdigest() != expected:
+                    raise ValueError(f"Material changed since the snapshot: {name}")
+                member_data["text"] = data.decode("utf-8-sig")
+            context[role].append(member_data)
         elif role == "episode_excerpt":
             context[role] = load_json(path)
         elif role == "instruction":

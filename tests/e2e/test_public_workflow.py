@@ -167,7 +167,12 @@ def test_adjacent_city_changes_only_one_input_and_decision():
     ]
     assert changes == [("R03", "城市", "成都", "上海")]
     verdict = cli(
-        "verify", adjacent, adjacent / "p2b/samples/should_pass", "--judge", "fake"
+        "verify",
+        adjacent,
+        adjacent / "p2b/samples/should_pass",
+        "--judge",
+        "fake",
+        "--trust-checks",
     )
     assert verdict["outcome"] == "pass" and len(verdict["criteria"]) == 6
     sample = (adjacent / "p2b/samples/should_pass/review.md").read_text("utf-8")

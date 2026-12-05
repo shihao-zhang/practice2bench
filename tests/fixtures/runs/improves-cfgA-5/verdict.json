@@ -1,0 +1,20 @@
+{
+  "outcome": "valid_fail",
+  "rubric_revision": "improves-r1",
+  "criteria": [
+    {
+      "id": "limit",
+      "version": 1,
+      "weight": 1,
+      "basis": "hard_constraint",
+      "status": "unmet",
+      "reason": "Limit exceeded.",
+      "needs_human_review": false,
+      "violated": true,
+      "scored": true
+    }
+  ],
+  "critical_failures": [
+    "limit"
+  ]
+}
