@@ -1,11 +1,6 @@
 name: Three-vendor release trial
 on:
   workflow_dispatch:
-  push:
-    branches: [m2-6-release]
-    paths:
-      - .github/workflows/three-vendors.yml
-      - scripts/acceptance/three*
 permissions:
   contents: read
 concurrency:
