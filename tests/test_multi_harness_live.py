@@ -5,9 +5,9 @@ import os
 from pathlib import Path
 
 import pytest
+
 from practice2bench.harness.combo import Combo
 from practice2bench.harness.registry import get_harness
-
 from practice2bench.run.service import run_combos
 
 TASK = Path(__file__).resolve().parents[1] / "examples/travel-expense/task"
