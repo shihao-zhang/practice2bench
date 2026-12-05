@@ -29,6 +29,7 @@ class SampleSource(Model):
     # Optional byte-audit fields are useful for published, independently authored samples.
     artifact_sha256: Digest | None = None
     prompt_sha256: Digest | None = None
+    generated_for_revision: Digest | None = None
 
     @model_validator(mode="after")
     def valid_identity(self) -> Self:

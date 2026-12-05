@@ -37,6 +37,9 @@ class Run:
     info: dict[str, Any]
     judge_blocked: str | None
     excluded: bool = False
+    pack_revision: str | None = None
+    ended_timestamp: float | None = None
+    coverage: dict[str, Any] | None = None
 
     @classmethod
     def load(cls, directory: Path) -> Run:
@@ -96,15 +99,12 @@ class Run:
                     "trial",
                     "batch_id",
                     "phase",
-                    "boundary_coverage",
                 )
                 if k in meta
             }
-            info["pack_revision"] = meta.get("rubric_revision", revision)
             end = datetime.fromisoformat(meta.get("ended_at") or meta["started_at"])
             if end.tzinfo is None:
                 raise ValueError("ended_at needs a UTC offset")
-            info["ended_timestamp"] = end.timestamp()
             if "snapshot_manifest" in meta:
                 info["snapshot_files"] = {
                     f["scope"] + "/" + f["path"]: f["sha256"]
@@ -118,6 +118,9 @@ class Run:
                 task=task,
                 config=meta.get("combo_sha256") or meta["config_sha256"],
                 info=info,
+                coverage=meta.get("boundary_coverage"),
+                pack_revision=meta.get("rubric_revision", revision),
+                ended_timestamp=end.timestamp(),
                 judge_blocked=flow.get("blocked_reason")
                 if flow.get("withheld_criteria") or flow.get("requests")
                 else None,
@@ -381,15 +384,7 @@ def build_report(
                     {
                         "id": r.id,
                         "combination": {
-                            k: v
-                            for k, v in r.info.items()
-                            if k
-                            not in {
-                                "snapshot_files",
-                                "boundary_coverage",
-                                "ended_timestamp",
-                                "pack_revision",
-                            }
+                            k: v for k, v in r.info.items() if k != "snapshot_files"
                         },
                         "judge_blocked": r.judge_blocked,
                         "phase": "baseline" if r.id in historical_ids else "observed",

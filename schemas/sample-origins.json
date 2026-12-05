@@ -90,6 +90,19 @@
           ],
           "default": null,
           "title": "Prompt Sha256"
+        },
+        "generated_for_revision": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Generated For Revision"
         }
       },
       "required": [

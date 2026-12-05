@@ -76,16 +76,16 @@ def screen(runs: list[Run], requested: tuple[str, ...] = ()) -> dict[str, Any] |
         "vendors": sorted(distinct),
         "explanation": SUSPECT_NOTE,
     }
-    task_revisions = {r.info.get("pack_revision") for r in eligible}
+    task_revisions = {r.pack_revision for r in eligible}
     if len(task_revisions) == 1:
-        revision = eligible[0].info.get("pack_revision")
+        revision = eligible[0].pack_revision
         if revision:
             resolution = local_resolution(eligible[0].task, revision)
             if (
                 resolution
                 and resolution.task_id == eligible[0].task
                 and resolution.revision_sha256 == revision
-                and max(r.info.get("ended_timestamp", r.timestamp) for r in eligible)
+                and max(r.ended_timestamp or r.timestamp for r in eligible)
                 <= resolution.reviewed_at.timestamp()
             ):
                 result.update(
@@ -100,9 +100,9 @@ def coverage_records(runs: list[Run]) -> list[dict[str, Any]]:
 
     unique: dict[str, dict[str, Any]] = {}
     for run in runs:
-        view = run.info.get("boundary_coverage")
+        view = run.coverage
         if view:
-            record = {"pack_revision": run.info.get("pack_revision"), **view}
+            record = {"pack_revision": run.pack_revision, **view}
             unique[fingerprint(record)] = record
     return list(unique.values())
 
