@@ -17,7 +17,7 @@
 ~~~powershell
 git clone --branch v0.2.0a4 --depth 1 https://github.com/shihao-zhang/practice2bench.git
 cd practice2bench
-uv run --locked p2b demo --out runs/first-review
+uv run --locked p2b demo --harness codex --out runs/first-review
 ~~~
 
 需要独立安装命令行工具时，可运行 `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.2.0a4"`。加 `--offline` 可在本机重放出题过程，并使用预录判定复核三份产物。

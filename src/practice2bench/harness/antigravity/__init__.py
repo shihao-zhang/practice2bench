@@ -78,7 +78,7 @@ def _gate(profile: Path, mcp: dict[str, Any] | None = None) -> Path:
         (config / "mcp_config.json").write_bytes(
             json.dumps({"mcpServers": {"p2b": mcp}}).encode()
         )
-    hook = {"type": "command", "command": command, "timeout": 10}
+    hook = {"type": "command", "command": command, "timeout": 30}
     spec = {
         "p2b": {
             "enabled": True,
@@ -151,7 +151,15 @@ def _result(
     if not gate_log.is_file() or not path.is_file():
         raise InvocationError("tool_policy_unverified")
     events = [object_field(event) for event in rows(gate_log.read_bytes())]
-    if not any(e.get("event") == "PreInvocation" for e in events):
+    if not any(
+        e.get("event") == "PreInvocation"
+        or (
+            e.get("event") == "PreToolUse"
+            and e.get("tool") == "finish"
+            and e.get("decision") == "allow"
+        )
+        for e in events
+    ):
         raise InvocationError("tool_policy_unverified")
     models = []
     if workspace:
