@@ -22,7 +22,7 @@ p2b run examples/travel-expense/task --combo bench/a.yaml --out runs/aa --runs 4
 
 The YAML records the harness, the snapshot location, its content fingerprint and the requested model. The combination identity is portable across directory moves. Explicit `--model` overrides the snapshot model. Without that flag the harness uses its captured runtime or default selection and records `requested_model: unpinned`. If the harness reports the model it actually used, the run stores that value in `actual_model`. An unavailable actual model stays null. Each record also retains the snapshot manifest, its fingerprint, the harness version, model vendor, phase, sequence and trial number.
 
-`p2b restore bench/snapshot-A` restores the recorded files at the original roots. Supply the same `--home`, `--project` and `--user-root` options used for capture. Use a dedicated profile for a restore rehearsal. The legacy `--agent`, `--config` and `p2b config snapshot/restore` forms print migration hints. See the [snapshot and restore procedure](run.md).
+`p2b restore bench/snapshot-A` restores the recorded files at the original roots. Supply the same `--home`, `--project` and `--user-root` options used for capture. Use a dedicated profile for a restore rehearsal. The legacy `--agent`, `--config` and `p2b config snapshot/restore` forms print migration hints and are scheduled for removal in v0.3.0. See the [snapshot and restore procedure](run.md).
 
 ## Alternate combinations
 
