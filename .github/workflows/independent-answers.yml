@@ -33,6 +33,7 @@ jobs:
       - name: Generate one answer without criteria or prior answers
         run: |
           docker run --rm --network container:trial-model --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" \
             --mount type=bind,src="$RUNNER_TEMP/question",dst=/question,readonly \
             --mount type=bind,src="$RUNNER_TEMP/answer",dst=/answer \
             --mount type=bind,src="$PWD/scripts/independent_answer.py",dst=/script.py,readonly \
