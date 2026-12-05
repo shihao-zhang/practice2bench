@@ -69,6 +69,8 @@ For an independently generated answer, set `origin` to `independent_model` and i
 
 ## Exercise both sides of a criterion
 
+For an audited model generation, optional `generated_for_revision`, `prompt_sha256` and `model_sha256` identify the source task, prompt bytes and model weights. Preserve an unedited submission when a model exposes a checker defect. A correct printed total can hide an incorrect row, for example. Assign the sample's kind after independently checking its contents. [Qwen counterexample](../examples/travel-expense/task-adjacent/p2b/samples/inconsistent_total/review.md)
+
 Run `p2b pack validate TASK` to freeze the prepared rubric. Then run the explicit sample checks. The plan identifies the information each judge call would receive.
 
 ```sh
