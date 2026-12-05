@@ -6,6 +6,8 @@
 
 [网页评审入口](docs/review.md) · [设计与取舍](docs/design-v1.md) · [English](README.en.md) · [出题 Skill](skills/p2b-author/SKILL.md) · [发布验收记录](docs/release-v0.1.0.md)
 
+[v0.2 设计与决策](docs/design-v2.md) · [M2 任务卡](docs/tasks/M2.md)
+
 ## 五分钟差旅示例
 
 准备 [uv](https://docs.astral.sh/uv/) 和已登录的 Codex CLI 后，执行以下命令。每次重放选一个新的输出目录。

@@ -6,6 +6,8 @@ Turn a correction from expert work, or a mistake an expert prevented, into a tas
 
 [Web review guide](docs/review.md) · [Design and decisions](docs/design-v1.md) · [中文](README.md) · [Authoring protocol](skills/p2b-author/SKILL.md) · [Release evidence](docs/release-v0.1.0.md)
 
+[v0.2 design](docs/design-v2.md) · [M2 plan](docs/tasks/M2.md)
+
 ## Five-minute example
 
 Install [uv](https://docs.astral.sh/uv/) and sign in to the native Codex CLI for live runs. The following commands use the tagged source and its locked dependencies. Choose a new output directory on each replay.
