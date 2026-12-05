@@ -15,6 +15,7 @@ from practice2bench.harness.document import (
     DocumentCLI,
     InvocationError,
     Layout,
+    ToolPolicyError,
     as_object,
     checked,
     list_field,
@@ -89,6 +90,44 @@ def _gate(profile: Path, mcp: dict[str, Any] | None = None) -> Path:
     return gate.with_suffix(".jsonl")
 
 
+def _check_denials(events: list[dict[str, Any]]) -> None:
+    denials = []
+    for event in events:
+        if event.get("decision") != "deny":
+            continue
+        name = event.get("tool")
+        if not isinstance(name, str) or not re.fullmatch(
+            r"[A-Za-z][A-Za-z0-9_.-]{0,95}", name
+        ):
+            name = "unrecognized_tool"
+        # Only finish has a proven response-only role in this adapter. A mode
+        # transition, for instance, may affect permissions and stays restricted.
+        category = "unclassified_restricted_tool"
+        if name == "finish":
+            category = "internal_response"
+        elif name in _REGULAR_OPERATIONS or name in {
+            "view_file",
+            "edit_file",
+            "run_command",
+            "send_command_input",
+        }:
+            category = "native_file_command_or_network"
+        elif name in {"enter_plan_mode", "exit_plan_mode"}:
+            category = "mode_transition"
+        elif name == "call_mcp_tool":
+            category = "unapproved_mcp_dispatch"
+        elif name.startswith(("browser_", "web_")):
+            category = "native_browser_or_network"
+        denials.append({"tool": name, "classification": category})
+    if denials:
+        kind = (
+            "internal_tool_denied"
+            if all(d["classification"] == "internal_response" for d in denials)
+            else "tool_policy_violation"
+        )
+        raise ToolPolicyError(kind, denials)
+
+
 def _result(
     raw: bytes, profile: Path, gate_log: Path, *, workspace: bool = False
 ) -> Invocation:
@@ -115,8 +154,8 @@ def _result(
     if not any(e.get("event") == "PreInvocation" for e in events):
         raise InvocationError("tool_policy_unverified")
     models = []
-    if workspace and any(e.get("decision") == "deny" for e in events):
-        raise InvocationError("tool_policy_violation")
+    if workspace:
+        _check_denials(events)
     checked_tools = [
         e.get("tool")
         for e in events
@@ -237,14 +276,21 @@ class Antigravity(DocumentCLI):
                 *model_options(runtime),
             ]
             message = {"event": "user", "message": {"content": prompt.decode("utf-8")}}
-            raw = checked(
-                args,
-                timeout=timeout,
-                data=json.dumps(message).encode() + b"\n",
-                cwd=workspace,
-                env=env,
-            )
-            return _result(raw, profile, gate, workspace=mcp is not None)
+            try:
+                raw = checked(
+                    args,
+                    timeout=timeout,
+                    data=json.dumps(message).encode() + b"\n",
+                    cwd=workspace,
+                    env=env,
+                )
+                return _result(raw, profile, gate, workspace=mcp is not None)
+            except ToolPolicyError:
+                raise
+            except (InvocationError, TimeoutError):
+                if mcp and gate.is_file():
+                    _check_denials([object_field(x) for x in rows(gate.read_bytes())])
+                raise
 
     run_workspace = run
 
