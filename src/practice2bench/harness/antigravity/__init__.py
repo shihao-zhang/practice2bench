@@ -115,6 +115,8 @@ def _result(
     if not any(e.get("event") == "PreInvocation" for e in events):
         raise InvocationError("tool_policy_unverified")
     models = []
+    if workspace and any(e.get("decision") == "deny" for e in events):
+        raise InvocationError("tool_policy_violation")
     checked_tools = [
         e.get("tool")
         for e in events

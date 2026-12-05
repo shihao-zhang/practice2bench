@@ -266,6 +266,7 @@ class Workspace:
                             "tool": name,
                             "args": args,
                             "status": status,
+                            **({"error": result} if status != "ok" else {}),
                             "bytes": len(payload),
                             "sha256": hashlib.sha256(payload).hexdigest(),
                         },
