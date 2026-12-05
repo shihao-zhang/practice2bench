@@ -72,7 +72,13 @@ def run_tree(
     # native command. This lets the parent assign it to the job before it forks.
     spawn = cmd
     if sys.platform == "win32":
-        spawn = [sys.executable, "-I", "-S", str(Path(__file__).resolve()), *cmd]
+        spawn = [
+            getattr(sys, "_base_executable", sys.executable),
+            "-I",
+            "-S",
+            str(Path(__file__).resolve()),
+            *cmd,
+        ]
     child = subprocess.Popen(
         spawn,
         cwd=cwd,

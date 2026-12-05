@@ -67,9 +67,9 @@ def workspace_prompt(payload: dict[str, Any], names: list[str]) -> None:
     payload["materials"] = ["materials/" + name for name in payload["materials"]]
     payload["deliverables"] = ["artifacts/" + name for name in names]
     payload["request"] = (
-        "Complete the task using the p2b workspace tools. Read material files as needed. "
-        "Use run_sql to run SQLite queries against a supplied CSV, imported as table data. "
-        "Write each required output file through write_file. Your final response should give a brief completion summary."
+        "Complete the task using the p2b workspace MCP tools. Use read_file(path) to read the listed materials. "
+        "Use run_sql(path, query) to run SQLite against the supplied CSV (table data, header names as columns). "
+        "Save each deliverable with write_file(path, text). Then return a brief completion summary."
     )
 
 

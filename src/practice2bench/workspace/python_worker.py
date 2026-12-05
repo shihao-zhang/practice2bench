@@ -17,6 +17,7 @@ class PythonWorker:
     executable: str
     image: str
     name: str
+    endpoint: str
 
     def encode(self) -> str:
         return json.dumps(asdict(self))
@@ -33,11 +34,20 @@ class PythonWorker:
         executable = shutil.which("docker")
         if not executable:
             raise ValueError("Docker CLI required for the requested Python worker")
-        return cls(str(Path(executable).resolve()), image, "p2b-" + uuid.uuid4().hex)
+        endpoint = os.environ.get("DOCKER_HOST") or (
+            "npipe:////./pipe/docker_engine"
+            if sys.platform == "win32"
+            else "unix:///var/run/docker.sock"
+        )
+        if not endpoint.startswith(("unix:///", "npipe:////./pipe/")):
+            raise ValueError("The Python worker requires a local Docker socket")
+        return cls(
+            str(Path(executable).resolve()), image, "p2b-" + uuid.uuid4().hex, endpoint
+        )
 
     def remove(self) -> None:
         proc = subprocess.run(
-            [self.executable, "rm", "-f", self.name],
+            [self.executable, "--host", self.endpoint, "rm", "-f", self.name],
             timeout=15,
             capture_output=True,
             check=False,
@@ -52,7 +62,7 @@ class PythonWorker:
                 raise TimeoutError("Python worker timeout")
             try:
                 process = subprocess.run(
-                    [self.executable, *args],
+                    [self.executable, "--host", self.endpoint, *args],
                     capture_output=True,
                     timeout=left,
                     check=False,
@@ -96,6 +106,7 @@ class PythonWorker:
                 "--log-driver=local",
                 "--log-opt=max-size=1m",
                 "--log-opt=max-file=1",
+                "--log-opt=compress=false",
                 "--tmpfs=/tmp:rw,noexec,nosuid,size=16777216",
                 "--mount",
                 f"type=bind,src={root},dst=/work,readonly",

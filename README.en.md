@@ -48,7 +48,7 @@ Attest only after the expert confirms the frozen inputs suffice. Follow the [eig
 
 ## What this preview measures
 
-In document tasks you can compare models, supported runtime parameters, and the instruction text in selected AGENTS.md and SKILL.md files. The runner includes that text in its prompt. It disables tools, MCP, plugins, native skill discovery, and multi-step tool calls. Changing only an MCP entry preserves the effective setting digest, so the report stays inconclusive.
+Each task declares its tool policy. With `tools: none`, the test covers the model, supported runtime parameters and instruction text. Editing an inactive MCP entry preserves the effective digest and yields an inconclusive comparison. With `tools: sandboxed`, the native harness can repeatedly read, compute and write deliverables using p2b’s scoped tools in a disposable workspace. The record shows each tool call. An optional Python worker executes scripts in an offline Docker container. Check `run --plan` for tools, writable paths and inference recipients. [Workspace tools and isolation](docs/workspace.md)
 
 > **Python checks run with your account permissions.** A downloaded pack requires explicit `--trust-checks` to execute its scripts. Inspect all checks and their helpers first. Use an isolated environment for unfamiliar code. The synthetic demo verifies the five shipped script digests before replay. [Check policy](docs/verify.md)
 
