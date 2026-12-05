@@ -105,13 +105,18 @@ def _check_denials(events: list[dict[str, Any]]) -> None:
         category = "unclassified_restricted_tool"
         if name == "finish":
             category = "internal_response"
-        elif name in _REGULAR_OPERATIONS or name in {
+        elif name in {
+            "read_file",
+            "write_file",
             "view_file",
             "edit_file",
-            "run_command",
-            "send_command_input",
+            "replace_file_content",
         }:
-            category = "native_file_command_or_network"
+            category = "native_filesystem"
+        elif name in {"command", "run_command", "send_command_input", "command_status"}:
+            category = "native_command"
+        elif name in {"read_url", "execute_url"}:
+            category = "native_network"
         elif name in {"enter_plan_mode", "exit_plan_mode"}:
             category = "mode_transition"
         elif name == "call_mcp_tool":
