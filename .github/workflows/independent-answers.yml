@@ -1,0 +1,46 @@
+name: Independent synthetic answer generation
+on:
+  push:
+    branches: [codex/independent-sample-trials]
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [task, task-adjacent]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Stage only the public task inputs
+        run: |
+          root=examples/travel-expense/${{ matrix.task }}
+          mkdir -p "$RUNNER_TEMP/question" "$RUNNER_TEMP/answer"
+          cp "$root/instruction.md" "$root"/environment/materials/* "$RUNNER_TEMP/question/"
+          docker pull python:3.11-slim
+      - name: Start a pinned Qwen3-8B in loopback-only mode
+        run: |
+          mkdir -p "$RUNNER_TEMP/model"
+          curl -fLsS --retry 3 'https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/7c41481f57cb95916b40956ab2f0b139b296d974/Qwen3-8B-Q4_K_M.gguf' -o "$RUNNER_TEMP/model/qwen.gguf"
+          echo "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785  $RUNNER_TEMP/model/qwen.gguf" | sha256sum -c -
+          docker run -d --name trial-model --network none --mount type=bind,src="$RUNNER_TEMP/model",dst=/models,readonly \
+            ghcr.io/ggml-org/llama.cpp@sha256:274fd90110965ee3c3bf519894745d139eb537c2ea045225c86a9fec8601a21c -m /models/qwen.gguf --alias qwen3-8b --port 8080 \
+            --host 127.0.0.1 --temp 0.6 --jinja --reasoning on -t 4 -np 1 -c 8192
+      - name: Generate one answer without criteria or prior answers
+        run: |
+          docker run --rm --network container:trial-model --cap-drop ALL --security-opt no-new-privileges \
+            --mount type=bind,src="$RUNNER_TEMP/question",dst=/question,readonly \
+            --mount type=bind,src="$RUNNER_TEMP/answer",dst=/answer \
+            --mount type=bind,src="$PWD/scripts/independent_answer.py",dst=/script.py,readonly \
+            python:3.11-slim python /script.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: independent-${{ matrix.task }}
+          path: ${{ runner.temp }}/answer
+          if-no-files-found: error
+      - if: always()
+        run: docker rm -f trial-model || true
