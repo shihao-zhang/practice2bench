@@ -90,9 +90,19 @@ def as_object(data: bytes | str) -> dict[str, Any]:
         obj = json.loads(data)
     except ValueError:
         raise InvocationError("invalid_agent_response") from None
-    if not isinstance(obj, dict):
+    return object_field(obj)
+
+
+def object_field(value: object) -> dict[str, Any]:
+    if not isinstance(value, dict):
         raise InvocationError("invalid_agent_response")
-    return obj
+    return value
+
+
+def list_field(value: object) -> list[Any]:
+    if not isinstance(value, list):
+        raise InvocationError("invalid_agent_response")
+    return value
 
 
 def output_text(value: Any) -> str:

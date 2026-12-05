@@ -40,3 +40,10 @@ def test_denied_tool_is_infra_and_stops_batch(tmp_path, monkeypatch, tool, args)
     assert trial["outcome"] == "infra_error" and trial["reason"] == "boundary_violation"
     recorded = events(out / trial["run_id"] / "tool-events.jsonl")
     assert recorded[0]["status"] == "boundary_violation" and recorded[0]["tool"] == tool
+
+
+def test_reported_usage_is_optional():
+    from practice2bench.harness.codex.process import reported_usage
+
+    assert reported_usage(b"ok\ntokens used\n2,312\n") == {"total_tokens": 2312}
+    assert reported_usage(b"ok\n") is None

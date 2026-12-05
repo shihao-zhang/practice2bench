@@ -5,14 +5,14 @@ import shutil
 from pathlib import Path
 
 import pytest
+
 from practice2bench.harness import antigravity, claude_code, opencode
 from practice2bench.harness.antigravity.gate import decision
 from practice2bench.harness.document import InvocationError, local_endpoint
 from practice2bench.harness.registry import get_harness
 from practice2bench.harness.snapshot import load_manifest
-from practice2bench.taskpack.transcript import audit_transcript
-
 from practice2bench.slicing.core import freeze
+from practice2bench.taskpack.transcript import audit_transcript
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/travel-expense"
 FILES = {

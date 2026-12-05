@@ -105,6 +105,26 @@ def test_worker_budget(tmp_path):
     assert events(tmp_path / "requests")[0]["status"] == "timeout"
 
 
+def test_query_inspection_is_not_a_boundary_violation(tmp_path):
+    root = tmp_path / "work"
+    root.mkdir()
+    (root / "amounts.csv").write_text("amount\n42\n", encoding="utf-8")
+    server = Workspace(root, tmp_path / "requests", time.monotonic() + 2)
+    for sql in ["select typeof(amount) from data", "pragma table_info(data)"]:
+        assert not server.call("run_sql", {"path": "amounts.csv", "query": sql})[
+            "isError"
+        ]
+    assert server.call(
+        "run_sql",
+        {"path": "amounts.csv", "query": "select undefined_function(amount) from data"},
+    )["isError"]
+    assert [e["status"] for e in events(tmp_path / "requests")] == [
+        "ok",
+        "ok",
+        "tool_error",
+    ]
+
+
 @pytest.mark.skipif(
     not os.getenv("P2B_PYTHON_IMAGE"),
     reason="requires separately provisioned offline worker image",

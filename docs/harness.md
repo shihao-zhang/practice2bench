@@ -9,7 +9,7 @@
 | `opencode` | JSON from `opencode session export` | [OpenCode](adapters/opencode.md) |
 | `antigravity` | Native `transcript_full.jsonl` | [Antigravity](adapters/antigravity.md) |
 
-Use the same harness argument to audit an interview. For example, `p2b author audit-transcript TASK session.local.json --harness opencode` parses the native export and compares the pre-reveal records against the candidate markers. Select a private transcript for this operation. Its results contain counts and a fingerprint.
+Use the same harness argument to audit an interview. For example, `p2b author audit-transcript TASK session.local.json --harness opencode` parses the native export and compares the pre-reveal records against the candidate markers. The audit scans the original text fields as well as normalized messages, including fields omitted from the working Episode. The source digest links the two views of the same input. Select a private transcript for this operation. Its results contain counts and a fingerprint.
 
 ## Create a combination
 
