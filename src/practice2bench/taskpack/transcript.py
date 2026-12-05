@@ -111,8 +111,29 @@ def audit_records(
 
 
 def audit_transcript(
-    pack: Path, transcript: Path, *, format: str = "auto"
+    pack: Path,
+    transcript: Path,
+    *,
+    format: str = "auto",
+    harness: str | None = None,
 ) -> dict[str, Any]:
+    if harness:
+        from practice2bench.harness.base import CapabilityUnavailable, TraceImporter
+        from practice2bench.harness.registry import get_harness
+
+        if format != "auto":
+            raise ValueError(
+                "Select either a native harness or a plain transcript format"
+            )
+        adapter = get_harness(harness)
+        if not isinstance(adapter, TraceImporter):
+            raise CapabilityUnavailable(f"{harness} cannot import a native transcript")
+        episode = adapter.import_trace(transcript)
+        records = (
+            AuditRecord(_strings(e.model_dump(mode="json")), e.ts)
+            for e in episode.events
+        )
+        return audit_records(pack, records, episode.source.sha256)
     if format not in {"auto", "jsonl", "text"}:
         raise ValueError("Expected auto, jsonl or text transcript format")
     jsonl = format == "jsonl" or (

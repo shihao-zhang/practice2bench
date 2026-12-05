@@ -37,7 +37,9 @@ def _message(trace: Records, record: Any) -> None:
                 call_id,
                 state.get("input", part.get("input")),
             )
-            output = state.get("output", state.get("error", part.get("output")))
+            output = state.get(
+                "content", state.get("output", state.get("error", part.get("output")))
+            )
             if output is not None:
                 trace.result(call_id, output)
         elif typ not in ("reasoning", "step-start", "step-finish"):
