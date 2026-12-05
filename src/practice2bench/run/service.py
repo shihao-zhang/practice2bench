@@ -226,7 +226,12 @@ class Inputs:
                 else {}
             ),
             "deliverables": self.deliverables,
-            "tool_policy": "document response only, external tools disabled",
+            "tool_policy": {
+                "mode": "none",
+                "tools": [],
+                "writes": [],
+                "network": False,
+            },
         }
 
 
@@ -409,6 +414,9 @@ def run_combos(
         plans = []
         for case in cases:
             plan = case.plan()
+            plan["tool_policy"].update(
+                timeout_seconds=timeout, batch_budget_seconds=budget
+            )
             if case.task.get("tools") == "sandboxed":
                 plan["tool_policy"] = workspace.policy(case.adapter, timeout, budget)
                 plan["effective_config_sha256"] = digest(
@@ -552,7 +560,11 @@ def _execute(
         except (TimeoutError, subprocess.TimeoutExpired):
             verdict = failed("timeout", "runner_timeout_or_budget")
         except (OSError, ValueError, RuntimeError) as exc:
-            verdict = failed("infra_error", getattr(exc, "kind", None) or str(exc))
+            reason = getattr(exc, "kind", None) or str(exc)
+            verdict = failed(
+                "infra_error",
+                "boundary_violation" if reason == "tool_policy_violation" else reason,
+            )
         artifacts.mkdir(exist_ok=True)
         intact = (
             canary.is_file()

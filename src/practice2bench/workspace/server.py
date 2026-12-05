@@ -91,6 +91,7 @@ def query_csv(text: str, query: str, deadline: float) -> str:
             "max",
             "avg",
             "round",
+            "typeof",
             "printf",
             "format",
             "group_concat",
@@ -116,7 +117,14 @@ def query_csv(text: str, query: str, deadline: float) -> str:
             "lead",
         }:
             return sqlite3.SQLITE_OK
-        prohibited = True
+        if action == sqlite3.SQLITE_PRAGMA and one == "table_info" and two == "data":
+            return sqlite3.SQLITE_OK
+        # An unsupported SQL expression is a recoverable tool error. Keep
+        # external database/file access attempts in the boundary category.
+        prohibited = action in {sqlite3.SQLITE_ATTACH, sqlite3.SQLITE_DETACH} or (
+            action == sqlite3.SQLITE_FUNCTION
+            and (two or "").lower() in {"load_extension", "readfile", "writefile"}
+        )
         return sqlite3.SQLITE_DENY
 
     steps = 0
