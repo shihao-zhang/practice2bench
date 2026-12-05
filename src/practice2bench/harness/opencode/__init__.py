@@ -16,8 +16,10 @@ from practice2bench.harness.document import (
     as_object,
     checked,
     isolate_local_provider,
+    list_field,
     local_endpoint,
     model_options,
+    object_field,
     only_model,
     output_text,
     portable_env,
@@ -72,7 +74,7 @@ def _events(output: bytes, allow_tools: bool) -> tuple[str, str]:
             raise InvocationError("inconsistent_session")
         if sid:
             session = sid
-        part = item.get("part") or {}
+        part = object_field(item.get("part", {}))
         if item.get("type") == "error":
             raise InvocationError("harness_error")
         if part.get("type") in ("tool", "tool-call") and not allow_tools:
@@ -80,7 +82,10 @@ def _events(output: bytes, allow_tools: bool) -> tuple[str, str]:
         if part.get("type") == "step-start":
             chunks = []
         if part.get("type") == "text":
-            chunks.append(part["text"])
+            body = part.get("text")
+            if not isinstance(body, str):
+                raise InvocationError("invalid_agent_response")
+            chunks.append(body)
     if not isinstance(session, str) or not re.fullmatch(r"ses_[a-zA-Z0-9]+", session):
         raise InvocationError("invalid_session")
     return session, output_text("".join(chunks))
@@ -88,9 +93,10 @@ def _events(output: bytes, allow_tools: bool) -> tuple[str, str]:
 
 def _identity(export: dict[str, Any]) -> str | None:
     models = []
-    for m in export.get("messages", []):
+    for entry in list_field(export.get("messages")):
+        m = object_field(entry)
         if m.get("type") == "assistant":
-            actual = m.get("model") or {}
+            actual = object_field(m.get("model", {}))
             if not actual.get("id"):
                 return None
             models.append(str(actual["id"]))
@@ -154,7 +160,9 @@ class OpenCode(DocumentCLI):
         key = _PROVIDER_ENV.get(self.provider_for(runtime))
         if key and key in os.environ:
             env[key] = os.environ[key]
-        with tempfile.TemporaryDirectory(prefix="p2b-opencode-") as tmp:
+        with tempfile.TemporaryDirectory(
+            prefix="p2b-opencode-", ignore_cleanup_errors=True
+        ) as tmp:
             home = Path(tmp)
             project = home / "project"
             (project / ".git").mkdir(parents=True)
@@ -205,7 +213,7 @@ class OpenCode(DocumentCLI):
                     env=env,
                 )
             )
-            info = export.get("info", {})
+            info = object_field(export.get("info"))
             if info.get("id") != sid:
                 raise InvocationError("inconsistent_session")
             return Invocation(text, _identity(export), info.get("tokens"))

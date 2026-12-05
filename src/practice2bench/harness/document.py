@@ -23,6 +23,7 @@ from practice2bench.harness.snapshot import (
     safe_file,
     save_snapshot,
 )
+from practice2bench.workspace.process import run_tree
 
 
 class InvocationError(ValueError):
@@ -42,14 +43,12 @@ def checked(
     if timeout <= 0:
         raise TimeoutError("timeout")
     try:
-        result = subprocess.run(
+        result = run_tree(
             command,
             input=data,
-            capture_output=True,
             timeout=timeout,
-            cwd=cwd,
-            env=env,
-            check=False,
+            cwd=cwd or Path.cwd(),
+            env=env if env is not None else portable_env(),
         )
     except subprocess.TimeoutExpired:
         raise TimeoutError("timeout") from None
@@ -91,9 +90,19 @@ def as_object(data: bytes | str) -> dict[str, Any]:
         obj = json.loads(data)
     except ValueError:
         raise InvocationError("invalid_agent_response") from None
-    if not isinstance(obj, dict):
+    return object_field(obj)
+
+
+def object_field(value: object) -> dict[str, Any]:
+    if not isinstance(value, dict):
         raise InvocationError("invalid_agent_response")
-    return obj
+    return value
+
+
+def list_field(value: object) -> list[Any]:
+    if not isinstance(value, list):
+        raise InvocationError("invalid_agent_response")
+    return value
 
 
 def output_text(value: Any) -> str:

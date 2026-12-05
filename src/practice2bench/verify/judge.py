@@ -240,7 +240,8 @@ class HarnessJudge:
             self._checked = True
         with tempfile.TemporaryDirectory(prefix="p2b-judge-") as tmp:
             try:
-                response = self.adapter.run(
+                invoke = getattr(self.adapter, "judge_document", self.adapter.run)
+                response = invoke(
                     evidence.prompt(),
                     CheckResult.model_json_schema(),
                     Path(tmp),

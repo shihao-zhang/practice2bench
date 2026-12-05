@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from practice2bench.harness.base import Invocation
+from practice2bench.harness.base import CapabilityUnavailable, Invocation
 from practice2bench.harness.document import (
     DocumentCLI,
     InvocationError,
@@ -54,13 +54,21 @@ class ClaudeCode(DocumentCLI):
         values = super().settings_runtime(doc)
         env = doc.get("env")
         if isinstance(env, dict) and "ANTHROPIC_BASE_URL" in env:
-            base = local_endpoint(env["ANTHROPIC_BASE_URL"])
+            try:
+                base = local_endpoint(env["ANTHROPIC_BASE_URL"])
+            except ValueError:
+                values["unsupported_gateway"] = True
+                return values
             if base.endswith("/v1"):
                 raise ValueError("Claude Code appends /v1/messages to a base URL")
             values["local_endpoint"] = base
         return values
 
     def provider_for(self, runtime: dict[str, Any]) -> str:
+        if runtime.get("unsupported_gateway"):
+            raise CapabilityUnavailable(
+                "Custom Claude Code gateway requires a supported numeric loopback endpoint"
+            )
         endpoint = runtime.get("local_endpoint")
         return local_endpoint(endpoint) if endpoint else self.default_provider
 
@@ -105,7 +113,10 @@ class ClaudeCode(DocumentCLI):
             CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
             CLAUDE_CODE_DISABLE_AUTO_MEMORY="1",
         )
-        with tempfile.TemporaryDirectory(prefix="p2b-claude-") as tmp:
+        self.provider_for(runtime)
+        with tempfile.TemporaryDirectory(
+            prefix="p2b-claude-", ignore_cleanup_errors=True
+        ) as tmp:
             if runtime.get("local_endpoint"):
                 isolate_local_provider(env, Path(tmp))
                 env.update(

@@ -17,7 +17,9 @@ from practice2bench.harness.document import (
     Layout,
     as_object,
     checked,
+    list_field,
     model_options,
+    object_field,
     only_model,
     output_text,
     portable_env,
@@ -53,8 +55,8 @@ def _preferences(doc: dict[str, Any]) -> dict[str, Any]:
     return options
 
 
-def _override() -> dict[str, Any]:
-    raw = as_object(os.environ.get("P2B_AGY_SETTINGS", "{}"))
+def _override(variable: str = "P2B_AGY_SETTINGS") -> dict[str, Any]:
+    raw = as_object(os.environ.get(variable) or "{}")
     opts = _preferences(raw)
     if isinstance(raw.get("trustedWorkspaces"), list):
         opts["trustedWorkspaces"] = raw["trustedWorkspaces"]
@@ -67,9 +69,9 @@ def _gate(profile: Path) -> Path:
     gate = config / "p2b_gate.py"
     shutil.copyfile(Path(__file__).with_name("gate.py"), gate)
     if os.name == "nt":
-        command = f'"{sys.executable}" -I "{gate}"'
+        command = f'"{sys.executable}" -I -S "{gate}"'
     else:
-        command = shlex.join([sys.executable, "-I", str(gate)])
+        command = shlex.join([sys.executable, "-I", "-S", str(gate)])
     hook = {"type": "command", "command": command, "timeout": 10}
     spec = {
         "p2b": {
@@ -84,7 +86,7 @@ def _gate(profile: Path) -> Path:
 
 def _result(raw: bytes, profile: Path, gate_log: Path) -> Invocation:
     responses = [
-        row["result"]
+        object_field(row.get("result"))
         for row in rows(raw)
         if isinstance(row, dict) and row.get("event") == "result"
     ]
@@ -102,16 +104,17 @@ def _result(raw: bytes, profile: Path, gate_log: Path) -> Invocation:
     )
     if not gate_log.is_file() or not path.is_file():
         raise InvocationError("tool_policy_unverified")
-    events = list(rows(gate_log.read_bytes()))
+    events = [object_field(event) for event in rows(gate_log.read_bytes())]
     if not any(e.get("event") == "PreInvocation" for e in events):
         raise InvocationError("tool_policy_unverified")
     models = []
     denied = [e.get("tool") for e in events if e.get("decision") == "deny"]
-    for step in rows(path.read_bytes()):
+    for entry in rows(path.read_bytes()):
+        step = object_field(entry)
         if step.get("type") == "PLANNER_RESPONSE" and step.get("model"):
             models.append(str(step["model"]))
-        for call in step.get("tool_calls") or []:
-            name = call.get("name")
+        for call in list_field(step.get("tool_calls") or []):
+            name = object_field(call).get("name")
             if name != "finish":
                 if name not in denied:
                     raise InvocationError("tool_policy_unverified")
@@ -127,7 +130,13 @@ class Antigravity(DocumentCLI):
     default_provider = "Google Antigravity"
     credentials = ("Antigravity CLI managed sign-in", "GEMINI_API_KEY")
     settings = (_SETTINGS,)
-    instructions = (*_WORKSPACE, "config/AGENTS.md", "config/GEMINI.md")
+    instructions = (
+        *_WORKSPACE,
+        "config/AGENTS.md",
+        "config/GEMINI.md",
+        ".agents/AGENTS.md",
+        ".agents/GEMINI.md",
+    )
     rules = ("config/rules/", ".agents/rules/")
     global_files = Layout(
         (*_WORKSPACE, _SETTINGS, *("config/" + f for f in _FILES)),
@@ -149,6 +158,19 @@ class Antigravity(DocumentCLI):
     def default_home(self) -> Path:
         return Path.home() / ".gemini"
 
+    def judge_document(
+        self,
+        prompt: bytes,
+        schema: dict[str, Any],
+        work: Path,
+        timeout: float,
+        *,
+        runtime: dict[str, Any],
+    ) -> Invocation:
+        return self.run(
+            prompt, schema, work, timeout, runtime=runtime, independent=True
+        )
+
     def run(
         self,
         prompt: bytes,
@@ -158,11 +180,15 @@ class Antigravity(DocumentCLI):
         *,
         runtime: dict[str, Any],
         mcp: dict[str, Any] | None = None,
+        independent: bool = False,
     ) -> Invocation:
         if mcp:
             raise CapabilityUnavailable("Workspace tools require the sandboxed runner")
         cli = self.executable()
-        options = {**_preferences(runtime), **_override()}
+        variable = "P2B_AGY_JUDGE_SETTINGS" if independent else "P2B_AGY_SETTINGS"
+        # The explicit --model is the role's selection. The settings envelope
+        # belongs to this role alone, even if both use the same executable.
+        options = {**_preferences(runtime), **_override(variable)}
         options["permissions"] = {"deny": [f"{op}(*)" for op in _REGULAR_OPERATIONS]}
         with tempfile.TemporaryDirectory(
             prefix="p2b-agy-", ignore_cleanup_errors=True
