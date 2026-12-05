@@ -28,10 +28,10 @@ def check_server(endpoint=server):
             time.sleep(1)
 
 
-def cli(*args):
+def cli(*args, timeout=760):
     command = ["p2b", *map(str, args), "--json"]
     proc = subprocess.run(
-        command, capture_output=True, encoding="utf-8", timeout=760, check=False
+        command, capture_output=True, encoding="utf-8", timeout=timeout, check=False
     )
     if proc.returncode:
         raise RuntimeError(
