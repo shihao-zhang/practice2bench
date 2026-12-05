@@ -60,4 +60,6 @@ def handle(args: argparse.Namespace) -> dict[str, Any]:
         snapshot=args.judge_snapshot,
         versions={c.harness: c.manifest()["agent_version"] for c in combos},
     )
-    return verify_task(args.task, args.artifacts, judge, plan=args.plan,trust_checks=args.trust_checks)
+    return verify_task(
+        args.task, args.artifacts, judge, plan=args.plan, trust_checks=args.trust_checks
+    )

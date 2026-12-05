@@ -30,7 +30,8 @@ def _run(args: argparse.Namespace) -> dict[str, Any]:
         interleave=args.interleave,
         judge_spec=args.judge,
         judge_snapshot=args.judge_snapshot,
-        plan_only=args.plan,trust_checks=args.trust_checks,
+        plan_only=args.plan,
+        trust_checks=args.trust_checks,
     )
 
 

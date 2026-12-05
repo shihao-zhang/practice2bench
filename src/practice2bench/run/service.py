@@ -332,7 +332,7 @@ def run_batch(
     agent: AgentRunner | None = None,
     judge: Judge | None = None,
     plan_only: bool = False,
-    trust_checks: bool=False,
+    trust_checks: bool = False,
     fake_judge: bool = False,
 ) -> dict[str, Any]:
     """Compatibility entry point for a single snapshot."""
@@ -345,7 +345,8 @@ def run_batch(
         budget,
         agent=agent,
         judge=judge,
-        plan_only=plan_only,trust_checks=trust_checks,
+        plan_only=plan_only,
+        trust_checks=trust_checks,
         judge_spec="fake" if fake_judge else None,
     )
 
@@ -364,7 +365,7 @@ def run_combos(
     agent: AgentRunner | None = None,
     judge: Judge | None = None,
     plan_only: bool = False,
-    trust_checks: bool=False,
+    trust_checks: bool = False,
 ) -> dict[str, Any]:
     if not combos or len({c.id for c in combos}) != len(combos):
         raise ValueError("Specify distinct combinations")
@@ -523,7 +524,11 @@ def _execute(
             verdict = failed("infra_error", "boundary_violation")
     invocation = getattr(runner, "last_invocation", None)
     actual = invocation.actual_model if invocation else None
-    vendor = model_vendor(actual or case.combo.model)
+    vendor = (
+        model_vendor(actual or case.combo.model)
+        if case.combo.model != UNPINNED
+        else None
+    )
     meta = {
         "run_id": run_id,
         "task_id": case.task["id"],
@@ -541,6 +546,8 @@ def _execute(
         "requested_model": case.combo.model,
         "actual_model": actual,
         "model_vendor": vendor,
+        "actual_vendor": model_vendor(actual),
+        "requested_vendor": model_vendor(case.combo.model),
         "usage": invocation.usage if invocation else None,
         "started_at": started,
         "sut_ended_at": timestamp(),
@@ -556,7 +563,11 @@ def _grade(task: Path, trial: Trial, grader: Judge, deadline: float) -> None:
         if time.monotonic() >= deadline:
             raise TimeoutError
         trial.verdict = verify_task(
-            task, trial.folder / "artifacts", grader, trust_checks=True, deadline=deadline
+            task,
+            trial.folder / "artifacts",
+            grader,
+            trust_checks=True,
+            deadline=deadline,
         )
     except TimeoutError:
         trial.verdict = failed("timeout", "batch_budget")
