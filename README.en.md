@@ -2,9 +2,24 @@
 
 **Experimental · v0.2.0 · Python 3.11+ · MIT**
 
-Turn a correction from expert work, or a mistake the expert prevented, into a regression task. Freeze the information available at the decision. Interview the expert before revealing the candidate answer. Run the task again after changing the model or harness and inspect which judgments held up.
+After you switch models or change an agent’s instructions or tools, can it still do the job to your standards? With `p2b`, you pick an error you caught or prevented. The conversation, materials and reasoning available at that point become a regression task you can run again. In the travel-expense example, listing an expense as pending until its receipt arrives is one acceptable answer.
 
 [中文](README.md) · [Web review guide](docs/review.md) · [Design and decisions](docs/design-v2.md) · [M2 requirements](docs/tasks/M2.md) · [Release evidence](docs/release-v0.2.0.md)
+
+## From a work decision to a regression report
+
+```mermaid
+flowchart TB
+    expert["Domain expert"] <-->|Interview about one incident| author["Authoring agent · p2b-author Skill"]
+    author <-->|Blind context / draft criteria and samples| cli["p2b CLI · freeze inputs, validate packs, aggregate scores"]
+    cli <-->|Task and visible inputs / deliverable| subject["Agent under test · harness + model"]
+    cli <-->|One criterion, evidence and deliverable / decision| judge["Independent judge · judgment-based criteria"]
+    cli <-->|Read and write| store[("Local task packs, run records and reports")]
+```
+
+The expert confirms that the original materials suffice and explains what an acceptable answer had to do. The authoring agent drafts criteria before seeing the candidate final answer. The CLI checks the cited passages and tests the rubric against errors and alternative correct answers. External harnesses run the subject and judge. The CLI contains no model SDK. Preview what each recipient will see with `--plan`.
+
+The [design article (Chinese)](https://zyxooo.com/practice2bench/) explains the interview sequence. Its closing trial notes describe v0.1.0. Version 0.2.0 supports Codex, Claude Code, OpenCode and Antigravity. The [release evidence](docs/release-v0.2.0.md) exercises the workflow on synthetic cases. Real work is still needed to measure authoring time, see whether the rubric captures expert judgment, and learn whether a report changes a decision to keep or roll back a configuration.
 
 ## Five-minute offline example
 
@@ -50,7 +65,7 @@ A **combination** pairs a harness snapshot with a model. Snapshots inventory ins
 | --- | --- | --- |
 | [Codex](docs/adapters/codex.md) | Local rollout JSONL | Native `codex exec` with restricted instructions and a model request |
 | [Claude Code](docs/adapters/claude-code.md) | Selected project session JSONL | `claude --print` with a hosted account or explicit local service |
-| [OpenCode](docs/adapters/opencode.md) | JSON from `opencode export` | `opencode run` with a provider-qualified model ID |
+| [OpenCode](docs/adapters/opencode.md) | Official session export JSON (`opencode session export` in v2) | `opencode run` with a provider-qualified model ID |
 | [Antigravity](docs/adapters/antigravity.md) | Selected native conversation log | Streaming `agy` with per-call tool policy checks |
 
 `tools: none` is the default for new and existing tasks. It measures the model, supported runtime parameters and selected instruction text. An MCP-only change with identical effective inputs yields an inconclusive comparison. With `tools: sandboxed`, the harness uses controlled tools on a temporary copy of the materials and writes deliverables under the permitted paths. Preview tools, write scope, network policy, timeout and budget with `--plan`. A missing isolation capability gives a structured reason. OpenCode workspace trials require WSL or a Linux container. Workspace tools list files, read text, query CSV data with restricted SQL, and write draft and deliverable files. Optional Python execution requires a separately configured local Docker image. [Tools and environments](docs/workspace.md) · [Restore rehearsal](docs/run.md)
@@ -98,4 +113,4 @@ Sample metadata records provenance. An eligible task without an independently so
 
 The judge's model vendor must differ from all subject vendors. A conflict, unpinned model or unknown vendor withholds external decisions. Local checks proceed and judged criteria receive `undecidable` with a reason. For `verify`, supply the original artifact directory alongside its run metadata or declare the subjects with `--combo`. Keep real sessions, tasks, snapshots and run evidence in private directories.
 
-The `--agent`, `--config`, `p2b config snapshot` and `p2b config restore` aliases print migration hints in v0.2 and are scheduled for removal in v0.3.0. Use `--harness`, `--combo`, `p2b snapshot` and `p2b restore` respectively. Prior task packs and run records remain readable. Understanding how reliably tasks capture professional judgment requires sustained use with real experts. [Synthetic scenario](examples/travel-expense/README.md) · [Changelog](CHANGELOG.md)
+The `--agent`, `--config`, `p2b config snapshot` and `p2b config restore` aliases print migration hints in v0.2 and are scheduled for removal in v0.3.0. Use `--harness`, `--combo`, `p2b snapshot` and `p2b restore` respectively. Prior task packs and run records remain readable. [Synthetic scenario](examples/travel-expense/README.md) · [Changelog](CHANGELOG.md)
