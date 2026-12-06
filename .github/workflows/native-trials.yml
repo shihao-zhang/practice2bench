@@ -1,8 +1,6 @@
 name: Local model integration
 on:
   workflow_dispatch:
-  push:
-    branches: [m2-4-workspace-tools]
 permissions:
   contents: read
 concurrency:
