@@ -8,18 +8,13 @@ After you switch models or change an agent’s instructions or tools, can it sti
 
 ## From a work decision to a regression report
 
-```mermaid
-flowchart TB
-    expert["Domain expert"] <-->|Interview about one incident| author["Authoring agent · p2b-author Skill"]
-    author <-->|Blind context / draft criteria and samples| cli["p2b CLI · freeze inputs, validate packs, aggregate scores"]
-    cli <-->|Task and visible inputs / deliverable| subject["Agent under test · harness + model"]
-    cli <-->|One criterion, evidence and deliverable / decision| judge["Independent judge · judgment-based criteria"]
-    cli <-->|Read and write| store[("Local task packs, run records and reports")]
-```
+![The expert and authoring agent develop a task. The p2b CLI validates it, runs the subject and judge, and records results locally.](docs/images/architecture.png)
+
+*The figure shows the original v0.1.0 design. As of v0.2.0, the supported harnesses are Codex, Claude Code, OpenCode and Antigravity.*
 
 The expert confirms that the original materials suffice and explains what an acceptable answer had to do. The authoring agent drafts criteria before seeing the candidate final answer. The CLI checks the cited passages and tests the rubric against errors and alternative correct answers. External harnesses run the subject and judge. The CLI contains no model SDK. Preview what each recipient will see with `--plan`.
 
-The [design article (Chinese)](https://zyxooo.com/practice2bench/) explains the interview sequence. Its closing trial notes describe v0.1.0. Version 0.2.0 supports Codex, Claude Code, OpenCode and Antigravity. The [release evidence](docs/release-v0.2.0.md) exercises the workflow on synthetic cases. Real work is still needed to measure authoring time, see whether the rubric captures expert judgment, and learn whether a report changes a decision to keep or roll back a configuration.
+The [design article (Chinese)](https://zyxooo.com/practice2bench/) explains the interview sequence. Its closing trial notes describe v0.1.0. The [release evidence](docs/release-v0.2.0.md) exercises the workflow on synthetic cases. Real work is still needed to measure authoring time, see whether the rubric captures expert judgment, and learn whether a report changes a decision to keep or roll back a configuration.
 
 ## Five-minute offline example
 
