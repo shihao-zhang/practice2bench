@@ -28,7 +28,9 @@ from practice2bench.harness.base import (
     provider_for,
 )
 from practice2bench.harness.combo import Combo, TrialIdentity
-from practice2bench.harness.registry import get_harness, legacy_name
+from practice2bench.harness.document import ToolPolicyError
+from practice2bench.harness.legacy import original_adapter
+from practice2bench.harness.registry import get_harness
 from practice2bench.harness.snapshot import (
     canonical,
     digest,
@@ -65,9 +67,9 @@ class AgentRunner(Protocol):
 
 class DocumentRunner:
     def __init__(
-        self, deliverables: list[str] | None = None, *, harness: Harness | None = None
+        self, deliverables: list[str] | None = None, *, harness: Harness
     ) -> None:
-        candidate = harness or get_harness(legacy_name())
+        candidate = harness
         if not isinstance(candidate, DocumentHarness):
             raise CapabilityUnavailable(f"{candidate.name} cannot run document tasks")
         self.harness = candidate
@@ -104,7 +106,11 @@ class DocumentRunner:
 
 
 # Retain the pre-adapter Python name for callers of the document runner.
-CodexRunner = DocumentRunner
+class CodexRunner(DocumentRunner):
+    """Original explicitly named v0.1 Python entry point."""
+
+    def __init__(self, deliverables: list[str] | None = None) -> None:
+        super().__init__(deliverables, harness=original_adapter)
 
 
 def _unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -531,6 +537,7 @@ def _execute(
     artifacts = folder / "artifacts"
     folder.mkdir()
     verdict: dict[str, Any] = {}
+    policy_denials: list[dict[str, str]] = []
     invocation = None
     use_workspace = case.task.get("tools") == "sandboxed"
     log = folder / "tool-events.jsonl"
@@ -570,6 +577,8 @@ def _execute(
             verdict = failed("timeout", "runner_timeout_or_budget")
         except (OSError, ValueError, RuntimeError) as exc:
             reason = getattr(exc, "kind", None) or str(exc)
+            if isinstance(exc, ToolPolicyError):
+                policy_denials = exc.denials
             verdict = failed(
                 "infra_error",
                 "boundary_violation" if reason == "tool_policy_violation" else reason,
@@ -582,6 +591,8 @@ def _execute(
         )
         if not intact:
             verdict = failed("infra_error", "boundary_violation")
+        if policy_denials:
+            verdict["policy_denials"] = policy_denials
     actual = invocation.actual_model if invocation else None
     vendor = model_vendor(actual or case.combo.model)
     meta = {

@@ -32,6 +32,12 @@ class InvocationError(ValueError):
         self.kind = kind
 
 
+class ToolPolicyError(InvocationError):
+    def __init__(self, kind: str, denials: list[dict[str, str]]) -> None:
+        super().__init__(kind)
+        self.denials = denials
+
+
 def checked(
     command: list[str],
     *,
@@ -65,6 +71,9 @@ def checked(
                 b"rate limit",
                 b"free-limit",
                 b"quota exceeded",
+                b"model quota",
+                b"quota limit",
+                b"resource_exhausted",
             )
         ):
             raise InvocationError("rate_limited")

@@ -17,7 +17,7 @@ Install [uv](https://docs.astral.sh/uv/) and sign in to the native Codex CLI for
 ~~~sh
 git clone --branch v0.2.0a5 --depth 1 https://github.com/shihao-zhang/practice2bench.git
 cd practice2bench
-uv run --locked p2b demo --out runs/first-review
+uv run --locked p2b demo --harness codex --out runs/first-review
 ~~~
 
 For a standalone executable, run `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.2.0a5"`. From the checkout, use `uv run p2b --help` to explore the commands.

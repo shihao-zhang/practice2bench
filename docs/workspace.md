@@ -11,6 +11,8 @@ p2b run examples/travel-expense/task-sandboxed --combo combo.yaml --trust-checks
 
 ## 工作区与工具
 
+Antigravity 的原生权限钩子拒绝工具调用时，`verdict.json` 的 `policy_denials` 会记录工具名与分类。该字段省略命令、参数和文档正文。未知工具与改变权限模式的操作仍按 `boundary_violation` 处理。可证实仅用于提交结构化答复的 `finish` 若被拒绝，会记录为 `internal_tool_denied`，该次运行同样作废。早期记录如缺少拒绝名称，只能保留当时的判定。
+
 每次作答使用临时工作区。原生客户端单独在空目录中启动，接入一个由 p2b 启动的 stdio MCP 服务。各适配器限制内建工具和外部连接器，公开的工具只有以下几项。
 
 | 工具 | 可以做的事 |
