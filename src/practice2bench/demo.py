@@ -6,6 +6,7 @@ import json
 import shutil
 import tempfile
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -45,7 +46,9 @@ def register(commands: Any) -> None:
         help="synthetic example directory in the checkout",
     )
     parser.add_argument(
-        "--out", type=Path, required=True, help="new directory for replay artifacts"
+        "--out",
+        type=Path,
+        help="new replay directory, defaults to a fresh directory under runs/",
     )
     parser.add_argument(
         "--offline",
@@ -69,7 +72,8 @@ def run(args: argparse.Namespace) -> str | dict[str, Any]:
         return value
 
     start = time.monotonic()
-    out, ex = args.out.resolve(), args.example.resolve()
+    selected = args.out or Path("runs") / ("demo-" + uuid.uuid4().hex)
+    out, ex = selected.resolve(), args.example.resolve()
     if args.runs <= 0 or out.exists():
         raise ValueError("Choose a new replay directory and a positive run count")
     if ex.is_relative_to(out) or out.is_relative_to(ex):
@@ -235,6 +239,7 @@ def run(args: argparse.Namespace) -> str | dict[str, Any]:
     elapsed = round(time.monotonic() - start, 2)
     if args.json:
         return {
+            "output_dir": str(selected),
             "episode": summary,
             "fidelity": cut["fidelity"],
             "criteria": validation["criteria_count"],
@@ -243,6 +248,7 @@ def run(args: argparse.Namespace) -> str | dict[str, Any]:
             "elapsed_seconds": elapsed,
         }
     lines = [
+        f"Replay files under {selected}",
         f"Episode: {summary['episode_id']} ({summary['events']} events)",
         f"Material fidelity: {cut['fidelity']}",
         f"Frozen criteria: {validation['criteria_count']}",
