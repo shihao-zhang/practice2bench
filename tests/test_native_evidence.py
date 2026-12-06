@@ -89,6 +89,28 @@ def test_unexpected_typed_output_becomes_invocation_error(tmp_path):
         opencode._identity({"messages": [None]})
 
 
+def test_finish_receipt_proves_guard_ran_but_each_tool_still_needs_its_receipt(
+    tmp_path,
+):
+    output = b'{"event":"result","result":{"status":"SUCCESS","conversation_id":"sample","response":"ok"}}'
+    path = (
+        tmp_path
+        / ".gemini/antigravity-cli/brain/sample/.system_generated/logs/transcript_full.jsonl"
+    )
+    path.parent.mkdir(parents=True)
+    log = tmp_path / "receipts.jsonl"
+    log.write_text('{"event":"PreToolUse","tool":"finish","decision":"allow"}')
+    path.write_text(
+        '{"type":"PLANNER_RESPONSE","model":"actual","tool_calls":[{"name":"finish"}]}'
+    )
+    assert antigravity._result(output, tmp_path, log).actual_model == "actual"
+    path.write_text(
+        '{"type":"PLANNER_RESPONSE","model":"actual","tool_calls":[{"name":"read_file"},{"name":"finish"}]}'
+    )
+    with pytest.raises(InvocationError, match="tool_policy_unverified"):
+        antigravity._result(output, tmp_path, log)
+
+
 def test_agy_judge_uses_role_specific_settings(tmp_path, monkeypatch):
     monkeypatch.setenv(
         "P2B_AGY_SETTINGS",

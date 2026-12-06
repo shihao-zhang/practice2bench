@@ -28,6 +28,7 @@ from practice2bench.harness.base import (
     provider_for,
 )
 from practice2bench.harness.combo import Combo, TrialIdentity
+from practice2bench.harness.document import ToolPolicyError
 from practice2bench.harness.legacy import original_adapter
 from practice2bench.harness.registry import get_harness
 from practice2bench.harness.snapshot import (
@@ -536,6 +537,7 @@ def _execute(
     artifacts = folder / "artifacts"
     folder.mkdir()
     verdict: dict[str, Any] = {}
+    policy_denials: list[dict[str, str]] = []
     invocation = None
     use_workspace = case.task.get("tools") == "sandboxed"
     log = folder / "tool-events.jsonl"
@@ -575,6 +577,8 @@ def _execute(
             verdict = failed("timeout", "runner_timeout_or_budget")
         except (OSError, ValueError, RuntimeError) as exc:
             reason = getattr(exc, "kind", None) or str(exc)
+            if isinstance(exc, ToolPolicyError):
+                policy_denials = exc.denials
             verdict = failed(
                 "infra_error",
                 "boundary_violation" if reason == "tool_policy_violation" else reason,
@@ -587,6 +591,8 @@ def _execute(
         )
         if not intact:
             verdict = failed("infra_error", "boundary_violation")
+        if policy_denials:
+            verdict["policy_denials"] = policy_denials
     actual = invocation.actual_model if invocation else None
     vendor = model_vendor(actual or case.combo.model)
     meta = {
