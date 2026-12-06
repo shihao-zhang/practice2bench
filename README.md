@@ -8,18 +8,13 @@
 
 ## 一道题怎样从工作现场走到回归报告
 
-```mermaid
-flowchart TB
-    expert["专家"] <-->|围绕具体事件访谈| author["出题 Agent · p2b-author Skill"]
-    author <-->|盲访谈上下文 / 判据与对照草稿| cli["p2b CLI · 冻结材料、校验题包、汇总评分"]
-    cli <-->|题面与可见材料 / 交付物| subject["被测 Agent · harness + 模型"]
-    cli <-->|单条判据、引文与交付物 / 判定| judge["独立 judge · 评需要判断的条目"]
-    cli <-->|读写| store[("本地题包、运行记录与报告")]
-```
+![专家与出题 Agent 访谈，p2b CLI 校验题包、调度被测 Agent 与 judge，并在本地记录结果。](docs/images/architecture.png)
+
+*图中右下角记录的是 v0.1.0 的接入范围。v0.2.0 已支持 Codex、Claude Code、OpenCode 和 Antigravity。*
 
 专家先确认仅凭当时材料就能作答，再说明哪些要求必须满足。出题 Agent 据此起草判据，之后才揭开候选终稿。CLI 核对判据引用的原文，用错答和不同的合理答案检验评分边界。作答和判分通过外部 harness 调用，CLI 不内置模型 SDK。运行前可用 `--plan` 查看各方会收到什么。
 
-[配套设计文章](https://zyxooo.com/practice2bench/)解释了为什么按这个顺序出题，文末的试用范围对应 v0.1.0。v0.2.0 已接入 Codex、Claude Code、OpenCode 和 Antigravity。[本版验收记录](docs/release-v0.2.0.md)使用合成案例验证流程。一次盲访谈要花多久、判据能否保留专家的判断、报告是否影响保留或回滚配置的决定，仍需用真实工作检验。
+[配套设计文章](https://zyxooo.com/practice2bench/)解释了为什么按这个顺序出题，文末的试用示例基于 v0.1.0。[本版验收记录](docs/release-v0.2.0.md)使用合成案例验证流程。一次盲访谈要花多久、判据能否保留专家的判断、报告是否影响保留或回滚配置的决定，仍需用真实工作检验。
 
 ## 五分钟离线示例
 
