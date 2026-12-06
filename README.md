@@ -2,9 +2,24 @@
 
 **实验版本 v0.2.0 · Python 3.11+ · MIT**
 
-把专家在工作中纠正或提前避免的一次错误做成回归题。冻结当时可见的材料，由专家先说明判断依据，再看候选终稿。换一个模型或 harness 后，在同一题上重跑，逐条检查它是否还做得到。
+换了模型，或者改了 Agent 的指令和工具，它还能按你的工作标准交付吗？`p2b` 从你点名的一次纠错或成功避错开始，把当时的对话、材料和判断依据做成一道可以重跑的回归题。例如在差旅报销题里，少一张发票时，把那笔支出单列为待补也可以得分。
 
 [English](README.en.md) · [网页评审入口](docs/review.md) · [设计与决策](docs/design-v2.md) · [M2 任务卡](docs/tasks/M2.md) · [发行验收记录](docs/release-v0.2.0.md)
+
+## 一道题怎样从工作现场走到回归报告
+
+```mermaid
+flowchart TB
+    expert["专家"] <-->|围绕具体事件访谈| author["出题 Agent · p2b-author Skill"]
+    author <-->|盲访谈上下文 / 判据与对照草稿| cli["p2b CLI · 冻结材料、校验题包、汇总评分"]
+    cli <-->|题面与可见材料 / 交付物| subject["被测 Agent · harness + 模型"]
+    cli <-->|单条判据、引文与交付物 / 判定| judge["独立 judge · 评需要判断的条目"]
+    cli <-->|读写| store[("本地题包、运行记录与报告")]
+```
+
+专家先确认仅凭当时材料就能作答，再说明哪些要求必须满足。出题 Agent 据此起草判据，之后才揭开候选终稿。CLI 核对判据引用的原文，用错答和不同的合理答案检验评分边界。作答和判分通过外部 harness 调用，CLI 不内置模型 SDK。运行前可用 `--plan` 查看各方会收到什么。
+
+[配套设计文章](https://zyxooo.com/practice2bench/)解释了为什么按这个顺序出题，文末的试用范围对应 v0.1.0。v0.2.0 已接入 Codex、Claude Code、OpenCode 和 Antigravity。[本版验收记录](docs/release-v0.2.0.md)使用合成案例验证流程。一次盲访谈要花多久、判据能否保留专家的判断、报告是否影响保留或回滚配置的决定，仍需用真实工作检验。
 
 ## 五分钟离线示例
 
@@ -50,7 +65,7 @@ A 将最后一条命令的 `--plan` 换成 `--json`，把输出与 Skill 的开�
 | --- | --- | --- |
 | [Codex](docs/adapters/codex.md) | 本机 rollout JSONL | 原生 `codex exec`，受限的指令与模型请求 |
 | [Claude Code](docs/adapters/claude-code.md) | 指定的项目会话 JSONL | `claude --print`，可用托管账号或显式本机服务 |
-| [OpenCode](docs/adapters/opencode.md) | `opencode export` 导出的 JSON | `opencode run`，模型 ID 含路由信息 |
+| [OpenCode](docs/adapters/opencode.md) | 官方会话导出 JSON（v2 用 `opencode session export`） | `opencode run`，模型 ID 含路由信息 |
 | [Antigravity](docs/adapters/antigravity.md) | 指定会话的原生日志 | `agy` 流式调用，按调用校验工具策略 |
 
 `tools: none` 是旧题和新题的默认值。它比较模型、支持的运行参数和选定的指令文本。只改 MCP 设置且有效输入相同时，报告会给出“差异不足以判断”。`tools: sandboxed` 让 harness 在材料的临时副本上使用受控工具，按允许的路径写入交付文件。运行前查看 `--plan` 列出的工具、写入范围、联网限制、超时与预算。环境缺少可验证的隔离能力时，运行器会返回明确原因。OpenCode 的工具题需要 WSL 或 Linux 容器。默认工作区工具可以列举文件、读取文本、通过受限 SQL 计算 CSV、写入临时草稿与指定交付物。可选 Python 工具需要预先准备本机 Docker 镜像。[工具清单与环境](docs/workspace.md) · [恢复演练](docs/run.md)
@@ -84,7 +99,7 @@ uv run --locked p2b report runs/comparison --format md
 
 每组两次用于观察调度，低于方向判断所需次数。正式比较前先登记预期，重复运行 A 估计波动。每组至少 5 次有效作答、A/A 至少 4 次、双侧 Fisher 检验 p ≤ 0.05，且差异超过观察到的波动，报告才给出方向。能力分母只计通过和有效失败。关键失败单列，确定性硬约束失败与 judge 故障同时发生时，两项证据都保留。三组及以上逐对比较。[组合与交替调度](docs/harness.md) · [报告解释](docs/scoring.md)
 
-对照样本记录来源。可计分题缺少独立的“不同但正确”样本时会提示复核。边界覆盖按判据列出能识别错误和能接受合理答案的样本。至少两家模型厂商的组合都因同一条判据失败时，报告标为 `suspect_task`，暂从能力分母中移出，供专家检查材料与判据。复核结论用 `p2b task review TASK --resolve "说明"` 记录。未经独立盲标的判据仍需人工复核。
+对照样本记录来源。可计分题缺少独立的“不同但正确”样本时会提示复核。边界覆盖按判据列出能识别错误和能接受合理答案的样本。当比较覆盖至少两家已知模型厂商、每个组合都有有效作答，且所有有效作答都违反同一条判据时，报告标为 `suspect_task`，暂从能力分母中移出，供专家检查材料与判据。复核结论用 `p2b task review TASK --resolve "说明"` 记录。未经独立盲标的判据仍需人工复核。
 
 ## 数据去向与兼容性
 
@@ -98,4 +113,4 @@ uv run --locked p2b report runs/comparison --format md
 
 judge 必须来自与全部被测模型不同的厂商。遇到同厂商、未锁定模型或厂商未知时，照常执行确定性检查，需要 judge 的判据标为 `undecidable` 并写明原因。`verify` 可读取产物旁的运行记录，或通过 `--combo` 显式声明来源。保持真实会话、题包、快照和运行记录私有。
 
-`--agent`、`--config`、`p2b config snapshot` 与 `p2b config restore` 在 v0.2 中仍可用并显示迁移提示，计划在 v0.3.0 移除。分别改用 `--harness`、`--combo`、`p2b snapshot` 与 `p2b restore`。旧题包和旧运行记录仍可读取。真实工作出题能否长期捕捉专家判断，需要持续自用验证。[合成示例](examples/travel-expense/README.md) · [变更记录](CHANGELOG.md)
+`--agent`、`--config`、`p2b config snapshot` 与 `p2b config restore` 在 v0.2 中仍可用并显示迁移提示，计划在 v0.3.0 移除。分别改用 `--harness`、`--combo`、`p2b snapshot` 与 `p2b restore`。旧题包和旧运行记录仍可读取。[合成示例](examples/travel-expense/README.md) · [变更记录](CHANGELOG.md)
