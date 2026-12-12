@@ -32,7 +32,12 @@ def register_origin(pack: Path, origin: str) -> None:
     entry = _entry(origin)
     if entry is None or entry.exists():
         raise ValueError("Invalid or duplicate pack origin")
-    write_json(entry, {"owner": _owner(pack), "checks_sha256": None})
+    try:
+        write_json(entry, {"owner": _owner(pack), "checks_sha256": None})
+    except PermissionError as exc:
+        raise ValueError(
+            "Unable to register this local pack. Set P2B_HOME to a writable private directory."
+        ) from exc
 
 
 def bind_local_checks(pack: Path, origin: object) -> None:

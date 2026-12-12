@@ -6,11 +6,51 @@ import argparse
 from pathlib import Path
 from typing import Any
 
+from practice2bench.resources import resource
+
 from .author import author_context, reveal
 from .coverage import calibrate
 from .pack import init_pack, validate_pack
 from .review import resolve_task
 from .transcript import audit_transcript
+from .work import author_status, confirm_work, prepare_work
+
+
+def _guide(args: argparse.Namespace) -> dict[str, Any] | str:
+    if args.schema:
+        from .models import WorkBrief, criteria_schema
+
+        return (
+            WorkBrief.model_json_schema()
+            if args.schema == "brief"
+            else criteria_schema.json_schema()
+        )
+    name = (
+        "examples/repair-handoff/brief.yaml"
+        if args.example
+        else "skills/p2b-author/SKILL.md"
+    )
+    text = resource(name).read_text(encoding="utf-8")
+    return {"resource": name, "text": text} if args.json else text
+
+
+def _prepare(args: argparse.Namespace) -> dict[str, Any]:
+    return prepare_work(
+        args.brief,
+        args.materials,
+        args.out,
+        episodes=args.episode,
+        final=args.final,
+        plan=args.plan,
+    )
+
+
+def _confirm(args: argparse.Namespace) -> dict[str, Any]:
+    return confirm_work(args.work, args.out, args.digest, args.note)
+
+
+def _status(args: argparse.Namespace) -> dict[str, Any]:
+    return author_status(args.folder)
 
 
 def _init(args: argparse.Namespace) -> dict[str, Any]:
@@ -27,6 +67,7 @@ def _context(args: argparse.Namespace) -> dict[str, Any]:
         plan=args.plan,
         recipient=args.recipient,
         include_materials=args.include_materials,
+        interview=args.interview,
     )
 
 
@@ -118,10 +159,70 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     review.set_defaults(handler=_review)
     author = subparsers.add_parser("author", help="Conduct a blind expert interview")
     actions = author.add_subparsers(required=True, dest="author_command")
+    guide = actions.add_parser(
+        "guide", help="Print the authoring Skill, a synthetic brief or a JSON schema"
+    )
+    guide_mode = guide.add_mutually_exclusive_group()
+    guide_mode.add_argument(
+        "--example", action="store_true", help="Print a complete synthetic brief"
+    )
+    guide_mode.add_argument(
+        "--schema", choices=("brief", "criteria"), help="Print an authoring schema"
+    )
+    guide.set_defaults(handler=_guide)
+    prepare = actions.add_parser(
+        "prepare", help="Stage an assignment from explicitly named materials"
+    )
+    prepare.add_argument("brief", type=Path, help="Work brief in YAML or JSON")
+    prepare.add_argument(
+        "--materials", type=Path, required=True, help="Root for named UTF-8 inputs"
+    )
+    prepare.add_argument(
+        "--episode",
+        type=Path,
+        action="append",
+        default=[],
+        help="Optional imported Episode (digest only, repeatable)",
+    )
+    prepare.add_argument("--final", type=Path, help="Private candidate directory")
+    prepare.add_argument(
+        "--out", type=Path, required=True, help="Fresh private work directory"
+    )
+    prepare.add_argument(
+        "--plan",
+        action="store_true",
+        help="Inspect the local inventory without writing",
+    )
+    prepare.set_defaults(handler=_prepare)
+    confirm = actions.add_parser(
+        "confirm",
+        help="Record the expert's confirmation of the work and its answerability",
+    )
+    confirm.add_argument("work", type=Path)
+    confirm.add_argument("--digest", required=True, help="Digest of the reviewed work")
+    confirm.add_argument(
+        "--note",
+        required=True,
+        help="Expert's explicit confirmation of the domain decision and materials",
+    )
+    confirm.add_argument(
+        "--out", required=True, type=Path, help="Fresh private task directory"
+    )
+    confirm.set_defaults(handler=_confirm)
+    status = actions.add_parser(
+        "status", help="Resume a work brief or task without opening its solution"
+    )
+    status.add_argument("folder", type=Path)
+    status.set_defaults(handler=_status)
     context = actions.add_parser(
         "context", help="Show the material available at this interview stage"
     )
     context.add_argument("task_dir", type=Path)
+    context.add_argument(
+        "--interview",
+        action="store_true",
+        help="Blind handoff with interview prompts, omitting evaluated answers and later events",
+    )
     context.add_argument(
         "--include-materials",
         action="store_true",

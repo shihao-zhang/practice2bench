@@ -1,0 +1,235 @@
+{
+  "$defs": {
+    "EpisodeReference": {
+      "additionalProperties": false,
+      "properties": {
+        "harness": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Harness",
+          "type": "string"
+        },
+        "trace_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Trace Sha256",
+          "type": "string"
+        },
+        "episode_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Episode Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "harness",
+        "trace_sha256",
+        "episode_sha256"
+      ],
+      "title": "EpisodeReference",
+      "type": "object"
+    },
+    "WorkBrief": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "family": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "title": "Family",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Title",
+          "type": "string"
+        },
+        "role": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Role",
+          "type": "string"
+        },
+        "goal": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Goal",
+          "type": "string"
+        },
+        "recipient": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Recipient",
+          "type": "string"
+        },
+        "instruction": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Instruction",
+          "type": "string"
+        },
+        "difficulty_source": {
+          "enum": [
+            "domain_judgment",
+            "ambiguity",
+            "trap",
+            "missing_material"
+          ],
+          "title": "Difficulty Source",
+          "type": "string"
+        },
+        "test_point": {
+          "default": "full_delivery",
+          "enum": [
+            "first_decision",
+            "full_delivery"
+          ],
+          "title": "Test Point",
+          "type": "string"
+        },
+        "deliverables": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Deliverables",
+          "type": "array"
+        },
+        "materials": {
+          "items": {
+            "$ref": "#/$defs/WorkMaterial"
+          },
+          "minItems": 1,
+          "title": "Materials",
+          "type": "array"
+        },
+        "assumptions": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "open_questions": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Open Questions",
+          "type": "array"
+        },
+        "noted_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Noted At"
+        }
+      },
+      "required": [
+        "id",
+        "family",
+        "title",
+        "role",
+        "goal",
+        "recipient",
+        "instruction",
+        "difficulty_source",
+        "deliverables",
+        "materials"
+      ],
+      "title": "WorkBrief",
+      "type": "object"
+    },
+    "WorkMaterial": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "File",
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "original",
+            "adapted",
+            "constructed"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "note": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "origin",
+        "note"
+      ],
+      "title": "WorkMaterial",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "brief": {
+      "$ref": "#/$defs/WorkBrief"
+    },
+    "episodes": {
+      "items": {
+        "$ref": "#/$defs/EpisodeReference"
+      },
+      "title": "Episodes",
+      "type": "array"
+    },
+    "materials": {
+      "additionalProperties": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "title": "Materials",
+      "type": "object"
+    },
+    "candidate": {
+      "additionalProperties": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "title": "Candidate",
+      "type": "object"
+    },
+    "prepared_at": {
+      "format": "date-time",
+      "title": "Prepared At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "brief",
+    "episodes",
+    "materials",
+    "candidate",
+    "prepared_at"
+  ],
+  "title": "WorkSnapshot",
+  "type": "object"
+}

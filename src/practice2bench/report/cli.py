@@ -164,6 +164,13 @@ def render(result: dict[str, Any], fmt: str) -> str:
                         + entry.get("reason", ""),
                     )
                 )
+                for loc in entry.get("artifact_evidence", []):
+                    sections.append(
+                        (
+                            "item",
+                            f"答卷依据 · {loc['file']} · L{loc['first_line']}-L{loc['last_line']}",
+                        )
+                    )
     lines: list[str] = []
     if fmt == "html":
         lines.extend(

@@ -49,6 +49,13 @@
         "source_anchor": {
           "$ref": "#/$defs/Anchor"
         },
+        "additional_anchors": {
+          "items": {
+            "$ref": "#/$defs/Anchor"
+          },
+          "title": "Additional Anchors",
+          "type": "array"
+        },
         "defect_anchor": {
           "anyOf": [
             {

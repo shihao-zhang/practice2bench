@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "practice2bench"
-version = "0.2.1"
-description = "Turn expert decisions from Codex sessions into runnable regression tasks."
+version = "0.3.0a1"
+description = "Turn expert work and selected agent traces into verifiable evaluation tasks."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -16,6 +16,10 @@ p2b = "practice2bench.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.data-files]
+"share/practice2bench/skills/p2b-author" = ["skills/p2b-author/SKILL.md"]
+"share/practice2bench/examples/repair-handoff" = ["examples/repair-handoff/brief.yaml"]
 
 [dependency-groups]
 dev = ["ruff>=0.11", "mypy>=1.15", "pytest>=8", "types-PyYAML>=6"]

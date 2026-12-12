@@ -1,3 +1,3 @@
 """Local-first regression tasks from expert work."""
 
-__version__ = "0.2.1"
+__version__ = "0.3.0a1"

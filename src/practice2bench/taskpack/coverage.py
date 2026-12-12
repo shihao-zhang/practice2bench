@@ -7,11 +7,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import AwareDatetime
+from pydantic import AwareDatetime, Field
 
 from practice2bench.harness.vendors import model_vendor
 
-from .models import Criterion, Digest, Identifier, Model
+from .models import Criterion, Digest, EvidenceLocation, Identifier, Model
 from .pack import read_criteria, read_task, validate_pack
 from .samples import SAMPLES, SampleOrigins, read_origins, sample_digest
 from .storage import bundled_path, digest, fingerprint, load_json, pack_lock, write_json
@@ -34,6 +34,7 @@ class Observation(Model):
     outside: list[Identifier]
     excluded: list[Identifier]
     needs_human_review: list[Identifier]
+    evidence: dict[Identifier, list[EvidenceLocation]] = Field(default_factory=dict)
 
 
 class BoundaryRecord(Model):
@@ -134,6 +135,7 @@ def boundary_view(task: Path, frozen: dict[str, Any]) -> dict[str, Any]:
                     "artifact_sha256",
                     "side",
                     "outcome",
+                    "evidence",
                     "judge",
                 }
             )
@@ -239,6 +241,11 @@ def _observed(
         judge=judge,
         side=example.side,
         outcome=result["outcome"],
+        evidence={
+            row["id"]: row["artifact_evidence"]
+            for row in result["criteria"]
+            if row.get("artifact_evidence")
+        },
         **fields,
     )
 

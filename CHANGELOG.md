@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0a1 · M3-2
+
+- Prepare a trace-free or multi-source assignment and confirm its exact scope before a separate interview. The installed CLI includes the authoring guide and a synthetic brief.
+- Browse an Episode by event number. Stop at a human intervention to test a first decision, keeping the intervention out of the blind handoff.
+- Validate multiple supporting excerpts per criterion. Check exact answer quotes and record their line ranges and hashes.
+
 ## v0.2.1 · M3-1
 
 - Check the declared file set before grading. Workspace delivery and standalone verification reject missing or extra files.

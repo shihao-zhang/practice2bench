@@ -19,7 +19,15 @@ from .blind import (
     require_uncontaminated,
 )
 from .deliverables import read_deliverables
-from .models import Anchor, Criterion, Task, criteria_schema
+from .models import (
+    Anchor,
+    Criterion,
+    Task,
+    UsageHistory,
+    WorkConfirmation,
+    WorkSource,
+    criteria_schema,
+)
 from .samples import KINDS as SAMPLE_NAMES
 from .samples import sample_summary
 from .storage import (
@@ -112,9 +120,9 @@ PY
 """
 
 
-def _initialize(
-    source: Path, dest: Path, task_id: str, family: str, noted_at: str | None
-) -> Task:
+def _from_episode(
+    source: Path, task_id: str, family: str, noted_at: str | None
+) -> tuple[Task, list[dict[str, Any]], list[dict[str, Any]], str]:
     data = load_yaml(bundled_path(source, "slice.yaml"))
     context = data["context"]
     excerpt = data.get("episode_excerpt", context)
@@ -142,14 +150,60 @@ def _initialize(
             "scoring_eligible": False,
         }
     )
+    user_turns = [event["text"] for event in context if event["kind"] == "user_message"]
+    return task, context, excerpt, user_turns[-1] if user_turns else ""
+
+
+def _initialize(
+    source: Path,
+    dest: Path,
+    task_id: str,
+    family: str,
+    noted_at: str | None,
+    confirmation: WorkConfirmation | None = None,
+) -> Task:
+    if confirmation:
+        snapshot = confirmation.snapshot
+        brief = snapshot.brief
+        task = Task(
+            id=brief.id,
+            family=brief.family,
+            version=1,
+            test_point=brief.test_point,
+            fidelity="full",
+            answerable_attested=True,
+            difficulty_source=brief.difficulty_source,
+            usage_history=UsageHistory(),
+            noted_at=brief.noted_at or snapshot.prepared_at,
+            first_validated_at=None,
+            scoring_eligible=False,
+            source=WorkSource(
+                kind="reconstructed",
+                brief_sha256=fingerprint(confirmation.model_dump(mode="json")),
+                episodes=snapshot.episodes,
+            ),
+        )
+        context: list[dict[str, Any]] = []
+        excerpt: list[dict[str, Any]] = []
+        instruction = brief.instruction
+        write_json(dest / "p2b/work.json", confirmation.model_dump(mode="json"))
+        write_json(dest / "p2b/deliverables.json", brief.deliverables)
+    else:
+        task, context, excerpt, instruction = _from_episode(
+            source, task_id, family, noted_at
+        )
     materials = _material_snapshot(bundled_path(source, "materials"), dest / MATERIALS)
     # Input fingerprints refer to original bytes, including a source file's CRLF.
     write_text(dest / ".gitattributes", "* -text\n")
     _copy_tree(bundled_path(source, "failed_output"), dest / "p2b/failed_output")
     candidate = bundled_path(source, "final_candidate")
     candidate_hashes = {name: digest(path) for name, path in tree(candidate)}
-    user_turns = [event["text"] for event in context if event["kind"] == "user_message"]
-    write_text(dest / "instruction.md", (user_turns[-1] if user_turns else "") + "\n")
+    if confirmation and (
+        materials != confirmation.snapshot.materials
+        or candidate_hashes != confirmation.snapshot.candidate
+    ):
+        raise ValueError("Work changed since expert confirmation")
+    write_text(dest / "instruction.md", instruction + "\n")
     write_text(
         dest / "task.toml",
         'schema_version = "1.4"\n\n[metadata]\ncategory = "expert-practice"\n',
@@ -169,12 +223,17 @@ def _initialize(
     write_yaml(dest / CRITERIA_FILE, [])
     write_json(dest / "p2b/episode-excerpt.json", excerpt)
     write_json(dest / "p2b/context.json", context)
+    blind = blind_record(dest, candidate, context, excerpt)
+    if confirmation and (set(materials.values()) & set(candidate_hashes.values())):
+        raise ValueError(
+            "A candidate document is also present in the supplied materials"
+        )
     write_json(
         dest / STATE_FILE,
         {
             "format": 2,
             "pack_origin": uuid.uuid4().hex,
-            **blind_record(dest, candidate, context, excerpt),
+            **blind,
             "source": task.source.model_dump(),
             "fidelity": task.fidelity,
             "answerable_attested": task.answerable_attested,
@@ -187,11 +246,18 @@ def _initialize(
             "revision_sha256": None,
         },
     )
+    check_blind_inputs(dest, read_state(dest))
     return task
 
 
 def init_pack(
-    slice_dir: Path, pack: Path, task_id: str, family: str, noted_at: str | None = None
+    slice_dir: Path,
+    pack: Path,
+    task_id: str,
+    family: str,
+    noted_at: str | None = None,
+    *,
+    confirmation: WorkConfirmation | None = None,
 ) -> dict[str, Any]:
     source = slice_dir.resolve(strict=True)
     pack = pack.absolute()
@@ -204,7 +270,7 @@ def init_pack(
         with tempfile.TemporaryDirectory(dir=pack.parent) as staging:
             dest = Path(staging) / "pack"
             dest.mkdir()
-            task = _initialize(source, dest, task_id, family, noted_at)
+            task = _initialize(source, dest, task_id, family, noted_at, confirmation)
             # Keep the private source location outside the portable task.
             register_origin(pack, read_state(dest)["pack_origin"])
             write_json(sidecar(pack, "source.json"), {"slice": str(source)})
@@ -213,7 +279,9 @@ def init_pack(
 
 
 def authored_fields(criterion: Criterion) -> str:
-    return fingerprint(criterion.model_dump(exclude={"drafted_after_reveal"}))
+    fields = criterion.frozen_fields()
+    del fields["drafted_after_reveal"]
+    return fingerprint(fields)
 
 
 def _verify_anchor(
@@ -259,7 +327,13 @@ def _rubric(
         )
         if item.drafted_after_reveal and item.basis_available_at_t0 is None:
             raise ValueError(f"{item.id}: set basis_available_at_t0 after reveal")
-        _verify_anchor(pack / MATERIALS, item.source_anchor, item, "source_anchor")
+        seen = set()
+        for anchor in item.anchors:
+            key = (anchor.file, anchor.quote)
+            if key in seen:
+                raise ValueError(f"{item.id}: repeated source_anchor")
+            seen.add(key)
+            _verify_anchor(pack / MATERIALS, anchor, item, "source_anchor")
         if item.defect_anchor is not None:
             _verify_anchor(
                 pack / "p2b/failed_output", item.defect_anchor, item, "defect_anchor"
@@ -271,7 +345,9 @@ def _rubric(
             check = bundled_path(pack, f"p2b/checks/{match[1]}")
             if not check.is_file():
                 raise ValueError(f"{item.id}: missing check {item.check}")
-        value = fingerprint(item.model_dump(exclude={"version"}))
+        fields = item.frozen_fields()
+        del fields["version"]
+        value = fingerprint(fields)
         if old and (
             item.version < old["version"]
             or (old["content"] != value and item.version == old["version"])
@@ -326,6 +402,10 @@ def _validate(pack: Path, persist: bool) -> dict[str, Any]:
             "Slice evidence changed; reinitialize from an explicitly attested slice"
         )
     _verify_files(pack, state)
+    if isinstance(task.source, WorkSource) and state["revealed_at"] is None:
+        raise ValueError(
+            "Complete the blind interview, audit it and run author reveal first"
+        )
     criteria, history, checks = _rubric(pack, state)
     first = state["first_validated_at"] or datetime.now(UTC).isoformat()
     work_seconds = (datetime.fromisoformat(first) - task.noted_at).total_seconds()
@@ -347,7 +427,7 @@ def _validate(pack: Path, persist: bool) -> dict[str, Any]:
             "context": state["blind_inputs"]["p2b/context.json"],
             "deliverables": read_deliverables(pack),
             "materials": state["materials"],
-            "criteria": [c.model_dump() for c in criteria],
+            "criteria": [c.frozen_fields() for c in criteria],
             "checks": checks,
         }
     )
@@ -355,7 +435,7 @@ def _validate(pack: Path, persist: bool) -> dict[str, Any]:
     task.scoring_eligible = task.eligible
     task_json = task.model_dump(mode="json")
     samples = sample_summary(pack, task.eligible)
-    criteria_json = [c.model_dump(mode="json") for c in criteria]
+    criteria_json = [c.frozen_fields() for c in criteria]
     if persist:
         # A legacy recording has no prompt hash. Keep its first known criterion
         # definition when refreezing the pack, even across several revisions.

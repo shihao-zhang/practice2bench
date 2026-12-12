@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import tempfile
 import tomllib
@@ -80,8 +81,13 @@ def prepare(output: Path) -> None:
                 if "__pycache__" not in Path(name).parts:
                     copy_file(path, verifier / directory / name)
         # Keep the agent image free of the rubric, example outputs and tests.
-        for name in ("pyproject.toml", "LICENSE"):
-            copy_file(ROOT / name, env / "runtime" / name)
+        copy_file(ROOT / "LICENSE", env / "runtime/LICENSE")
+        # This isolated runtime intentionally omits authoring guides and answers.
+        project = (ROOT / "pyproject.toml").read_text("utf-8")
+        metadata = re.sub(
+            r"(?ms)^\[tool\.setuptools\.data-files\]\s*\n.*?(?=^\[|\Z)", "", project
+        )
+        write(env / "runtime/pyproject.toml", metadata)
         write(
             env / "runtime/README.md",
             "practice2bench runtime for the synthetic Harbor trial.\n",
