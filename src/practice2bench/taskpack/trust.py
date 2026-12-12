@@ -52,7 +52,7 @@ def require_trusted_checks(pack: Path, trust_checks: bool = False) -> None:
         return
     from .pack import read_criteria, read_state
 
-    if not any(c.method == "deterministic" for c in read_criteria(pack)):
+    if not any(c.scored and c.method == "deterministic" for c in read_criteria(pack)):
         return
     entry = _entry(read_state(pack).get("pack_origin"))
     if entry and entry.is_file():

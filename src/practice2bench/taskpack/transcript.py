@@ -94,8 +94,11 @@ def audit_records(
             found.update(markers.intersection(_record_fragments(record.texts)))
         if not scanned:
             raise ValueError("Transcript has no pre-reveal records to audit")
+        status = "clean" if markers else "no_comparable_fragments"
+        if found:
+            status = "contaminated"
         result = {
-            "status": "contaminated" if found else "clean",
+            "status": status,
             "transcript_sha256": transcript_sha256,
             "audited_at": datetime.now(UTC).isoformat(),
             "reveal_cutoff": state.get("revealed_at"),

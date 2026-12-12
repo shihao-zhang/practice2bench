@@ -12,7 +12,12 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from .blind import blind_record, check_blind_inputs
+from .blind import (
+    audit_status,
+    blind_record,
+    check_blind_inputs,
+    require_uncontaminated,
+)
 from .deliverables import read_deliverables
 from .models import Anchor, Criterion, Task, criteria_schema
 from .samples import KINDS as SAMPLE_NAMES
@@ -310,6 +315,7 @@ def _verify_files(pack: Path, state: dict[str, Any]) -> None:
 
 def _validate(pack: Path, persist: bool) -> dict[str, Any]:
     state = read_state(pack)
+    require_uncontaminated(state)
     task = read_task(pack)
     if (
         task.source.model_dump() != state["source"]
@@ -351,6 +357,10 @@ def _validate(pack: Path, persist: bool) -> dict[str, Any]:
     samples = sample_summary(pack, task.eligible)
     criteria_json = [c.model_dump(mode="json") for c in criteria]
     if persist:
+        # A legacy recording has no prompt hash. Keep its first known criterion
+        # definition when refreezing the pack, even across several revisions.
+        if bundled_path(pack, "p2b/fake-judge.json").is_file():
+            state.setdefault("recorded_criteria", state["history"] or history)
         write_yaml(pack / CRITERIA_FILE, criteria_json)
         write_yaml(pack / TASK_FILE, task_json)
         state.update(
@@ -370,6 +380,7 @@ def _validate(pack: Path, persist: bool) -> dict[str, Any]:
         "family": task.family,
         "version": task.version,
         "scoring_eligible": task.eligible,
+        "interview_audit": audit_status(state),
         "criteria_count": len(criteria),
         "samples": samples,
         "warnings": samples["warnings"],

@@ -93,6 +93,10 @@ class Criterion(Model):
     drafted_after_reveal: StrictBool = False
     basis_available_at_t0: Availability | None = None
 
+    @property
+    def scored(self) -> bool:
+        return not self.drafted_after_reveal or self.basis_available_at_t0 == "yes"
+
     @model_validator(mode="after")
     def check_method(self) -> Self:
         if self.method == "deterministic" and not self.check:

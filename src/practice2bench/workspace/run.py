@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 from practice2bench.harness.base import CapabilityUnavailable, Harness, Invocation
-from practice2bench.taskpack.storage import bundled_path
+from practice2bench.taskpack.storage import bundled_path, tree
 
 from .python_worker import PythonWorker
 from .server import MAX_BYTES, MAX_CALLS, BoundaryViolation, tools_for
@@ -135,9 +135,12 @@ def perform(
                 raise TimeoutError("workspace tool budget")
             if any(e["status"] == "infra_error" for e in recorded):
                 raise RuntimeError("workspace_worker_error")
-    result = {}
-    for name in names:
-        p = bundled_path(work, "artifacts/" + name)
-        if p.is_file():
-            result[name] = p.read_text(encoding="utf-8")
+    folder = bundled_path(work, "artifacts")
+    members = dict(tree(folder)) if folder.is_dir() else {}
+    if set(members) != set(names):
+        raise ValueError(
+            f"deliverable_mismatch: missing {sorted(set(names) - members.keys())}, "
+            f"unexpected {sorted(members.keys() - set(names))}"
+        )
+    result = {name: members[name].read_text(encoding="utf-8") for name in names}
     return Delivery(result, invocation)

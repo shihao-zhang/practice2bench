@@ -42,7 +42,7 @@ def _revision(task: Path, frozen: str, criteria: list[Criterion], judge: Judge) 
         for p in files
     }
     definition = {
-        "protocol": 1,
+        "protocol": 2,
         "frozen_pack": frozen,
         "deliverables": read_deliverables(task),
         "files": digests,
@@ -55,7 +55,7 @@ def _revision(task: Path, frozen: str, criteria: list[Criterion], judge: Judge) 
             getattr(judge, "runtime", None),
             judge.recordings if isinstance(judge, FakeJudge) else None,
         ]
-        if any(c.method == "judged" for c in criteria)
+        if any(c.scored and c.method == "judged" for c in criteria)
         else None,
     }
     return hashlib.sha256(encoded(definition)).hexdigest()
@@ -64,7 +64,8 @@ def _revision(task: Path, frozen: str, criteria: list[Criterion], judge: Judge) 
 def _evidence(criterion: Criterion, artifacts: dict[str, str]) -> JudgeInput:
     anchor = criterion.source_anchor
     context = criterion.model_dump(
-        mode="json", include={"id", "statement", "basis", "weight", "clarifiable"}
+        mode="json",
+        include={"id", "version", "statement", "basis", "weight", "clarifiable"},
     )
     materials = {anchor.file: anchor.quote} if anchor else {}
     return JudgeInput(context, artifacts, materials)
@@ -80,7 +81,7 @@ def planned_judging(
     )
     requests = []
     for criterion in read_criteria(task):
-        if criterion.method != "judged":
+        if criterion.method != "judged" or not criterion.scored:
             continue
         static = _evidence(criterion, {}).manifest()
         row = {
@@ -152,11 +153,22 @@ def verify_task(
     criteria = read_criteria(task)
     if not artifacts.is_dir():
         raise ValueError("artifact directory does not exist")
-    judged = [criterion for criterion in criteria if criterion.method == "judged"]
+    files = {p.relative_to(artifacts).as_posix() for p in regular_files(artifacts)}
+    expected = set(read_deliverables(task))
+    # Historical standalone checks accept one user-named file. A manifest
+    # always takes precedence, including when it names only one file.
+    declared = (task / "p2b/deliverables.json").exists()
+    if (declared or len(files) != 1) and files != expected:
+        raise ValueError(
+            f"deliverable_mismatch: missing {sorted(expected - files)}, "
+            f"unexpected {sorted(files - expected)}"
+        )
+    judged = [c for c in criteria if c.method == "judged" and c.scored]
     if judged:
         texts = read_artifacts(artifacts)
+        if set(texts) != files:
+            raise ValueError("Artifact inventory changed during verification")
     else:
-        regular_files(artifacts)
         texts = {}
     evidence = {c.id: _evidence(c, texts) for c in judged}
     flow = transfer_plan(judge, [item.manifest() for item in evidence.values()])
@@ -186,7 +198,11 @@ def verify_task(
             raise TimeoutError("batch_budget")
         raw = ""
         try:
-            if criterion.method == "judged":
+            if not criterion.scored:
+                result = CheckResult(
+                    status="undecidable", reason="basis_not_available_at_t0"
+                )
+            elif criterion.method == "judged":
                 if fault:
                     raise JudgeFailure(fault)
                 if blocked := getattr(judge, "blocked_reason", None):
@@ -209,15 +225,16 @@ def verify_task(
             kind = "timeout" if isinstance(exc, TimeoutError) else "unavailable"
             errors.append({"id": criterion.id, "reason": kind})
             result = CheckResult(status="undecidable", reason=kind)
-        review = criterion.method == "judged" and not criterion.validated
+        review = (
+            criterion.scored
+            and criterion.method == "judged"
+            and not criterion.validated
+        )
         negative = criterion.weight < 0
         triggered = negative and result.status == "met"
         missed = not negative and result.status == "unmet" and not criterion.clarifiable
         # Requirements identified only after reveal must be supported at t0.
-        grounded = (
-            not criterion.drafted_after_reveal
-            or criterion.basis_available_at_t0 == "yes"
-        )
+        grounded = criterion.scored
         violated = grounded and (triggered or missed)
         rows.append(
             {
@@ -242,6 +259,7 @@ def verify_task(
         "task_version": summary["version"],
         "rubric_revision": revision,
         "scoring_eligible": summary["scoring_eligible"],
+        "interview_audit": summary["interview_audit"],
         "errors": errors,
         "criteria": rows,
         "data_flow_plan": flow,
@@ -261,7 +279,7 @@ def finalize_verdict(verdict: dict[str, Any], blocked: str | None = None) -> Non
         return  # Runner errors and timeouts carry no criterion evidence.
     if blocked:
         for row in rows:
-            if row["method"] == "judged":
+            if row["method"] == "judged" and row["scored"]:
                 verdict["data_flow_plan"]["blocked_reason"] = blocked
                 row.update(
                     status="undecidable",
@@ -287,7 +305,9 @@ def finalize_verdict(verdict: dict[str, Any], blocked: str | None = None) -> Non
     verdict["judge_faults"] = [
         {"id": row["id"], "reason": row["reason"]}
         for row in rows
-        if row["method"] == "judged" and row["status"] == "undecidable"
+        if row["method"] == "judged"
+        and row["scored"]
+        and row["status"] == "undecidable"
     ]
     if eligible and hard_failure and not check_fault:
         outcome = "valid_fail"

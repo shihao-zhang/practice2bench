@@ -5,6 +5,6 @@
 total · 两侧均有 · 圈内 adjacent, alt_anthropic, alt_correct, should_pass · 圈外 should_fail
 lodging · 两侧均有 · 圈内 adjacent, alt_anthropic, alt_correct, should_pass · 圈外 should_fail
 meal · 两侧均有 · 圈内 adjacent, alt_anthropic, alt_correct, should_pass · 圈外 should_fail
-invoice · 两侧均有 · 圈内 adjacent, alt_anthropic, alt_correct, should_pass · 圈外 should_fail · 需人工复核
+invoice · 仅圈内 · 圈内 adjacent, alt_anthropic, alt_correct, should_pass · 圈外 无 · 需人工复核 · 无法判定 should_fail
 citations · 两侧均有 · 圈内 adjacent, alt_anthropic, alt_correct, should_pass · 圈外 should_fail · 需人工复核
 group · 仅圈内 · 圈内 adjacent, alt_anthropic, alt_correct, should_pass · 圈外 无

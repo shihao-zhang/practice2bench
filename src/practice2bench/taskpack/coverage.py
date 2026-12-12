@@ -60,8 +60,12 @@ def _describe(criterion: Criterion, observations: list[Observation]) -> dict[str
     inside = sorted(
         o.sample for o in observations if o.side == "inside" and cid in o.inside
     )
+    # Older receipts classified even permitted omissions as rejected.
+    can_reject = not (criterion.clarifiable and criterion.weight >= 0)
     outside = sorted(
-        o.sample for o in observations if o.side == "outside" and cid in o.outside
+        o.sample
+        for o in observations
+        if can_reject and o.side == "outside" and cid in o.outside
     )
     if inside and outside:
         coverage = "both"
@@ -78,9 +82,15 @@ def _describe(criterion: Criterion, observations: list[Observation]) -> dict[str
         "outside": outside,
         "coverage": coverage,
         "unexpected_rejections": sorted(
-            o.sample for o in observations if o.side == "inside" and cid in o.outside
+            o.sample
+            for o in observations
+            if can_reject and o.side == "inside" and cid in o.outside
         ),
-        "unresolved": sorted(o.sample for o in observations if cid in o.excluded),
+        "unresolved": sorted(
+            o.sample
+            for o in observations
+            if cid in o.excluded or (not can_reject and cid in o.outside)
+        ),
         "needs_human_review": criterion.method == "judged" and not criterion.validated,
     }
 
@@ -213,10 +223,13 @@ def _observed(
             fields["needs_human_review"].append(cid)
         if row["status"] == "undecidable" or not row["scored"]:
             fields["excluded"].append(cid)
+        elif row["violated"]:
+            fields["outside"].append(cid)
         elif (row["status"] == "met") != (row["weight"] < 0):
             fields["inside"].append(cid)
         else:
-            fields["outside"].append(cid)
+            # A permitted omission does not prove rejection or satisfaction.
+            fields["excluded"].append(cid)
     return Observation(
         sample=example.name,
         task_id=frozen["id"],
