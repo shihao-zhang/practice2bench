@@ -95,6 +95,8 @@ class Run:
                     "model_vendor",
                     "requested_model",
                     "actual_model",
+                    "non_model_sha256",
+                    "interview_audit",
                     "sequence",
                     "trial",
                     "batch_id",
@@ -105,6 +107,8 @@ class Run:
             end = datetime.fromisoformat(meta.get("ended_at") or meta["started_at"])
             if end.tzinfo is None:
                 raise ValueError("ended_at needs a UTC offset")
+            if end < timestamp:
+                raise ValueError("ended_at precedes started_at")
             if "snapshot_manifest" in meta:
                 info["snapshot_files"] = {
                     f["scope"] + "/" + f["path"]: f["sha256"]
@@ -241,6 +245,30 @@ def _differences(left: list[Run], right: list[Run]) -> dict[str, Any]:
     }
 
 
+def _model_comparison(runs: list[Run]) -> str | None:
+    """Resolve aliases only when the effective non-model conditions are known."""
+    observed = [r for r in runs if r.outcome in {"pass", "valid_fail"}]
+    if not any("combo_sha256" in r.info for r in observed):
+        return None
+    if any(not r.info.get("actual_model") for r in observed):
+        return "model_not_reported"
+    identities = {
+        cfg: {r.info["actual_model"] for r in observed if r.config == cfg}
+        for cfg in {r.config for r in observed}
+    }
+    if any(len(values) > 1 for values in identities.values()):
+        return "model_changed"
+    profiles = {r.info.get("non_model_sha256") for r in observed}
+    if (
+        len(identities) == 2
+        and len(set.union(*identities.values())) == 1
+        and None not in profiles
+        and len(profiles) == 1
+    ):
+        return "same_actual_model_and_settings"
+    return None
+
+
 def build_report(
     roots: list[Path],
     *,
@@ -329,7 +357,11 @@ def build_report(
             compared = [
                 r for r in runs if r.id not in historical_ids and r.config in pair
             ]
-            earlier = [r.timestamp for r in reference_runs if r.config == reference_id]
+            earlier = [
+                r.ended_timestamp or r.timestamp
+                for r in reference_runs
+                if r.config == reference_id
+            ]
             if (
                 historical
                 and earlier
@@ -359,13 +391,35 @@ def build_report(
                 "attribution": "same_effective_configuration" if identical else None,
             }
             comparison["reference"] = pair_ref
+            identity = _model_comparison([r for r in runs if r.config in pair])
+            if identity:
+                comparison["identity_note"] = identity
+                if not identical:
+                    comparison.update(
+                        conclusion="inconclusive", reason=identity, attribution=None
+                    )
+            if (
+                not historical
+                and any(r.info.get("phase") == "ab" for r in compared)
+                and comparison["conclusion"] != "inconclusive"
+            ):
+                comparison.update(
+                    conclusion="inconclusive", reason="independent_baseline_required"
+                )
             if suspect:
                 comparison["reason"] = "suspect_task"
             comparison["changes"] = _differences(
                 pools.get(pair[0], []), pools.get(pair[1], [])
             )
+            if identity and comparison["changes"]:
+                comparison["changes"]["interpretation"] = (
+                    "model attribution unavailable"
+                )
             comparisons.append(comparison)
-        counts_by_combo = {cfg: _counts(pool) for cfg, pool in pools.items()}
+        counts_by_combo = {
+            cfg: _counts([r for r in pool if r.id not in historical_ids])
+            for cfg, pool in pools.items()
+        }
         tasks.append(
             {
                 "id": task_id,

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.1 · M3-1
+
+- Check the declared file set before grading. Workspace delivery and standalone verification reject missing or extra files.
+- Preserve frozen inference settings, track model aliases and mark new comparisons without an independent baseline inconclusive.
+- Quarantine contaminated interviews, distinguish empty audits, and mark unrecognized reads as unresolved.
+- Skip excluded criteria, reject stale recorded judgments and require an actual violation for negative coverage.
+
 ## v0.2.0 — M2-6
 
 The end-to-end workflow pairs a harness snapshot with a model, carries the subject's reported identity into independent grading and makes each decision inspectable. The README covers four harnesses, two task modes, paired runs, script trust, model vendors and data flow. `p2b demo --offline` can select a fresh output directory, and legacy command flags print migration hints. Removal is scheduled for v0.3.0. See the [release evidence](docs/release-v0.2.0.md).

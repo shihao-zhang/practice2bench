@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .blind import check_blind_inputs
+from .blind import check_blind_inputs, require_uncontaminated
 from .pack import (
     MATERIALS,
     STATE_FILE,
@@ -144,6 +144,7 @@ def reveal(pack: Path, slice_dir: Path | None = None) -> dict[str, Any]:
     pack = pack.resolve(strict=True)
     with pack_lock(pack):
         state = read_state(pack)
+        require_uncontaminated(state)
         check_blind_inputs(pack, state)
         if state["revealed_at"] is not None:
             return {

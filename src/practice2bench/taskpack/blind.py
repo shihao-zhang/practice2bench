@@ -9,6 +9,29 @@ from typing import Any
 from .storage import bundled_path, digest, fingerprint, tree
 
 
+def audit_status(state: dict[str, Any]) -> str:
+    audits = state.get("transcript_audits", [])
+    if not audits:
+        return "not_audited"
+    latest = audits[-1]
+    if latest["status"] == "contaminated" or any(
+        item["status"] == "contaminated" and item.get("reveal_cutoff")
+        for item in audits
+    ):
+        return "contaminated"
+    if not latest.get("candidate_fragments"):
+        return "no_comparable_fragments"
+    return str(latest["status"])
+
+
+def require_uncontaminated(state: dict[str, Any]) -> None:
+    if audit_status(state) == "contaminated":
+        raise ValueError(
+            "candidate_contamination: repeat the blind interview in a fresh session "
+            "before reveal. If already revealed, rebuild from the source."
+        )
+
+
 def _fragments(text: str) -> set[str]:
     # Exact lines plus long identifiers catch text pasted into an edited prompt.
     # Exclude ordinary words to avoid confusing a shared vocabulary with a leak.

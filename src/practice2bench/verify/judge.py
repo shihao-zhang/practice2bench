@@ -148,7 +148,10 @@ class FakeJudge:
 
     @classmethod
     def for_task(cls, task: Path) -> FakeJudge:
-        path = task / "p2b" / "fake-judge.json"
+        from practice2bench.taskpack.pack import read_state
+        from practice2bench.taskpack.storage import bundled_path
+
+        path = bundled_path(task, "p2b/fake-judge.json")
         recordings = (
             json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         )
@@ -156,6 +159,18 @@ class FakeJudge:
             isinstance(entries, dict) for entries in recordings.values()
         ):
             raise ValueError("invalid fake-judge recording table")
+        state = read_state(task)
+        current = state["history"]
+        original = state.get("recorded_criteria", current)
+        for entries in recordings.values():
+            for cid, item in entries.items():
+                if isinstance(item, dict) and "prompt_sha256" in item:
+                    continue
+                if cid not in original or original[cid] != current.get(cid):
+                    entries[cid] = {
+                        "status": "undecidable",
+                        "reason": "stale_recording",
+                    }
         return cls(recordings=recordings)
 
     def assess(self, evidence: JudgeInput) -> str:
@@ -171,6 +186,10 @@ class FakeJudge:
                 "reason": "No recorded decision for this artifact.",
             },
         )
+        if isinstance(record, dict) and "prompt_sha256" in record:
+            record = dict(record)
+            if record.pop("prompt_sha256") != evidence.manifest()["prompt_sha256"]:
+                record = {"status": "undecidable", "reason": "stale_recording"}
         return json.dumps(record, ensure_ascii=False)
 
 
@@ -302,6 +321,8 @@ def select_judge(
             raise ValueError("Wrong harness for judge snapshot")
         expected = freeze["agent_version"]
         runtime = freeze["runtime"]
+    elif callable(preferences := getattr(adapter, "judge_preferences", None)):
+        runtime = preferences()
     return HarnessJudge(adapter, model or UNPINNED, subjects, expected, runtime=runtime)
 
 
@@ -317,6 +338,7 @@ def describe(judge: Judge) -> dict[str, Any]:
             harness_version=judge.expected_version,
             requested_model=judge.model,
             model_vendor=model_vendor(judge.model),
+            runtime=judge.runtime,
         )
     if reason := getattr(judge, "blocked_reason", None):
         data["blocked_reason"] = reason

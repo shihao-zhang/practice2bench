@@ -13,6 +13,10 @@ p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples
 
 ## What reaches the judge
 
+When `p2b/deliverables.json` exists, the complete file inventory must match it before the verifier runs checks or hands evidence to a judge. Older standalone tasks without this manifest accept one user-named file. A mismatch reports missing and unexpected paths. Workspace runs record it as an infrastructure error. Use `scratch/` for drafts.
+
+An excluded post-reveal item gets `scored: false` and `basis_not_available_at_t0`. Its check and judge are skipped. A permitted omission on a positive clarifiable item supplies no evidence of rejection. Reports show the interview audit status separately from the verdict.
+
 For each judged criterion, the judge receives its identifier, statement, basis, signed weight and clarification policy, every UTF-8 text file in the selected artifact directory, and the quoted source passage with its material-relative filename. Text newlines are normalized to LF. The prompt omits parent paths, combination identities, failed examples, candidate answers and defect anchors. Put only intended deliverables in the directory. Links, Windows reparse points and hidden artifact files are rejected for judged inputs.
 
 `--plan` lists the receiving implementation and service, every criterion and its field names, artifact and material names, UTF-8 byte counts, SHA-256 hashes and the exact serialized prompt hash per request. The same inputs feed execution and the manifest in the verdict. Running a plan neither sends requests nor executes check scripts. A deterministic-only pack lists no judge requests.
