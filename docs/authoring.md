@@ -27,11 +27,11 @@ Import an Episode from the selected harness, slice the chosen interval, and ask 
 ```sh
 p2b slice attest slice
 p2b pack init slice --id audit-001 --family expense --out task --noted-at 2026-12-01T09:00:00+08:00
-p2b author context task --include-materials --plan --recipient "my authoring Agent"
-p2b author context task --include-materials --json --recipient "my authoring Agent"
+p2b author context task --interview --include-materials --plan --recipient "my authoring Agent"
+p2b author context task --interview --include-materials --json --recipient "my authoring Agent"
 ```
 
-Session A prepares the pack and exports the context. The optional `--include-materials` adds the complete frozen UTF-8 text to the material index. Open session B in a fresh workspace with file tools disabled. Give it only the context and the opening prompt from the Skill. Ask the expert for their judgment before sharing the candidate. Keep B's transcript of the input, replies and any tool calls in private storage.
+Session A prepares the pack and exports the context. The optional `--include-materials` adds the complete frozen UTF-8 text to the material index. Open session B in a fresh workspace with file tools disabled. Give it only the interview bundle, which includes its own opening prompt. Ask the expert for their judgment before sharing the candidate. Keep B's transcript of the input, replies and any tool calls in private storage. See the [review and export procedure](submission.md) for trial, revision and approval.
 
 Return B's interview and draft to A. Save `instruction.md`, `p2b/interview.md`, and `p2b/criteria.yaml`. Set the expert's decision about difficulty in `p2b/task.yaml`. Only tasks with full evidence, an explicit attestation, and `domain_judgment` are eligible for scoring. Source and defect anchors are exact, case-sensitive quotes in UTF-8 files. Their paths are relative to `environment/materials/` and `p2b/failed_output/`, respectively.
 

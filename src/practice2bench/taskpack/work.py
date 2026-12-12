@@ -235,5 +235,12 @@ def author_status(folder: Path) -> dict[str, Any]:
             if not frozen["scoring_eligible"]:
                 stage, action = "archive", "review answerability and evidence"
             else:
-                stage, action = "calibrate", "pack calibrate --plan"
+                from .preflight import preflight
+
+                check = preflight(folder)
+                result.update(blockers=check["blockers"], warnings=check["warnings"])
+                if check["stage"] == "blocked" and not check["calibrated_at"]:
+                    stage, action = "calibrate", "pack calibrate --plan"
+                else:
+                    stage, action = check["stage"], check["next"]
     return {**result, "stage": stage, "next": action}

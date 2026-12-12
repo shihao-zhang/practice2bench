@@ -12,7 +12,7 @@ from pydantic import AwareDatetime, Field
 from practice2bench.harness.vendors import model_vendor
 
 from .models import Criterion, Digest, EvidenceLocation, Identifier, Model
-from .pack import read_criteria, read_task, validate_pack
+from .pack import STATE_FILE, read_criteria, read_state, read_task, validate_pack
 from .samples import SAMPLES, SampleOrigins, read_origins, sample_digest
 from .storage import bundled_path, digest, fingerprint, load_json, pack_lock, write_json
 from .trust import check_files
@@ -318,7 +318,11 @@ def calibrate(
             inputs_sha256=signatures[task],
             observations=observations,
         )
-        write_json(bundled_path(task, COVERAGE), record.model_dump(mode="json"))
+        payload = record.model_dump(mode="json")
+        write_json(bundled_path(task, COVERAGE), payload)
+        ledger = read_state(task)
+        ledger["calibration_sha256"] = fingerprint(payload)
+        write_json(bundled_path(task, STATE_FILE), ledger)
     return {
         "data_flow_plan": flows,
         "sample_results": sample_results,

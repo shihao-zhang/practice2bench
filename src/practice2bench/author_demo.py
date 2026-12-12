@@ -1,0 +1,242 @@
+"""Replay a fixed set of synthetic inputs with the normal authoring commands."""
+
+from __future__ import annotations
+
+import hashlib
+import uuid
+from pathlib import Path
+from typing import Any
+
+from .resources import resource
+from .taskpack.storage import (
+    bundled_path,
+    fingerprint,
+    load_yaml,
+    tree,
+    write_json,
+    write_yaml,
+)
+from .taskpack.trust import demo_registry
+
+# This covers every shipped input including the executable check. The draft
+# check adds a known bug to these exact bytes, never to a user-selected file.
+_FIXTURE = "8275ea84895f82b29302de81e4de61f8ee4260fec4ebeb3fb5dc84e51a5bc176"
+
+
+def _materialize(target: Path) -> None:
+    root = resource("examples/repair-handoff")
+    names = [
+        "brief.yaml",
+        "criteria.yaml",
+        "interview.txt",
+        "fake-judge.json",
+        "rationale.json",
+        "checks/status.py",
+        "materials/rules.md",
+        "materials/events.csv",
+        *(
+            f"answers/{kind}/{member}"
+            for kind in ("should_pass", "should_fail", "alt_correct")
+            for member in ("detail.csv", "summary.md")
+        ),
+    ]
+    data = {name: bundled_path(root, name).read_bytes() for name in names}
+    hashes = {
+        name: hashlib.sha256(content).hexdigest() for name, content in data.items()
+    }
+    if fingerprint(hashes) != _FIXTURE:
+        raise ValueError(
+            "The synthetic author demo differs from the installed fixture. Restore the distribution."
+        )
+    for name, content in data.items():
+        output = bundled_path(target, name)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(content)
+
+
+def _cli(*args: str | Path) -> dict[str, Any]:
+    from .cli import dispatch
+
+    result = dispatch([str(a) for a in args], as_json=True)
+    if not isinstance(result, dict):
+        raise TypeError("Expected a structured command result")
+    return result
+
+
+def _export(task: Path, out: Path, who: str) -> dict[str, Any]:
+    command = ("pack", "export", task, "--out", out, "--audience", who, "--draft")
+    plan = _cli(*command, "--plan")
+    _cli(*command, "--digest", plan["manifest_sha256"])
+    return _cli("pack", "inspect", out, "--digest", plan["manifest_sha256"])
+
+
+def _cycle(task: Path) -> dict[str, Any]:
+    _cli("pack", "validate", task)
+    _cli("pack", "calibrate", task, "--judge", "fake", "--plan")
+    run = _cli("pack", "calibrate", task, "--judge", "fake")
+    view = _cli("pack", "preflight", task)
+    view["outcomes"] = {s: o["outcome"] for s, o in run["sample_results"].items()}
+    return view
+
+
+def _run(out: Path) -> dict[str, Any]:
+    ex, work, task = out / "synthetic", out / "work", out / "task"
+    _materialize(ex)
+    inputs = (
+        "author",
+        "prepare",
+        ex / "brief.yaml",
+        "--materials",
+        ex / "materials",
+        "--final",
+        ex / "answers/should_pass",
+        "--out",
+        work,
+    )
+    _cli(*inputs, "--plan")
+    staged = _cli(*inputs)
+    _cli(
+        "author",
+        "confirm",
+        work,
+        "--digest",
+        staged["digest"],
+        "--out",
+        task,
+        "--note",
+        "合成演练中的模拟委托人确认交接目标、时点和可用材料。",
+    )
+    # A solver can try the assignment at this point, before any rubric exists.
+    trial = _export(task, out / "solver", "solver")
+    interview = (
+        "author",
+        "context",
+        task,
+        "--interview",
+        "--include-materials",
+        "--recipient",
+        "offline simulation",
+    )
+    plan = _cli(*interview, "--plan")
+    context = _cli(*interview)
+    if (
+        plan != context["plan"]
+        or context.get("final_candidate")
+        or context["revealed_at"]
+        or context.get("failed_output")
+        or context.get("episode_excerpt")
+    ):
+        raise ValueError("Unexpected disclosure in the interview")
+    write_json(out / "blind-context.json", context)
+    private = task / "p2b"
+    for name in ("criteria.yaml", "rationale.json", "fake-judge.json"):
+        (private / name).write_bytes((ex / name).read_bytes())
+    transcript = (ex / "interview.txt").read_text(encoding="utf-8")
+    (private / "interview.md").write_bytes(transcript.encode())
+    # Audit the actual simulated handoff as well as both sides of the interview.
+    audit_input = (out / "blind-context.json").read_bytes() + transcript.encode()
+    (out / "blind-interview.txt").write_bytes(audit_input)
+    _cli("author", "audit-transcript", task, out / "blind-interview.txt")
+    _cli("author", "reveal", task)
+    for kind in ("should_fail", "alt_correct"):
+        for name, path in tree(ex / "answers" / kind):
+            (private / "samples" / kind / name).write_bytes(path.read_bytes())
+    write_json(
+        private / "samples/origins.json",
+        {
+            "samples": {
+                k: {"kind": k, "origin": "author_agent"}
+                for k in ("should_pass", "should_fail", "alt_correct")
+            }
+        },
+    )
+    check = private / "checks/status.py"
+    correct = (ex / "checks/status.py").read_bytes()
+    draft = correct.replace(
+        b"and observed == expected",
+        b"and observed == expected and list(observed) == sorted(expected)",
+    )
+    check.write_bytes(draft)
+    before = _cycle(task)
+    expected = {
+        "should_pass": "pass",
+        "should_fail": "valid_fail",
+        "alt_correct": "valid_fail",
+    }
+    if (
+        before["outcomes"] != expected
+        or "accepted_alternative_rejected" not in before["blockers"]
+    ):
+        raise ValueError(
+            "The deliberately flawed check did not reproduce the expected rejection"
+        )
+    write_json(out / "before.json", before)
+    _cli(
+        "pack",
+        "review",
+        task,
+        "--decision",
+        "return",
+        "--criterion",
+        "status",
+        "--digest",
+        before["digest"],
+        "--note",
+        "模拟复核：另一份明细逐单都对，只是换了行序。交班规则并未要求按单号排序，应予接受。",
+    )
+    check.write_bytes(correct)
+    criteria = load_yaml(private / "criteria.yaml")
+    criteria[0].update(version=2, basis_available_at_t0="yes")
+    write_yaml(private / "criteria.yaml", criteria)
+    after = _cycle(task)
+    if after["outcomes"] != {**expected, "alt_correct": "pass"} or after["blockers"]:
+        raise ValueError(f"Corrected exercise failed preflight: {after['blockers']}")
+    _cli(
+        "pack",
+        "review",
+        task,
+        "--decision",
+        "revise",
+        "--criterion",
+        "status",
+        "--digest",
+        after["digest"],
+        "--note",
+        "模拟返修：取消行序限制，保留逐单状态和行数检查。三份答卷均已重试，错误归班仍会被退回。",
+    )
+    view = _cli("pack", "preflight", task, "--html", out / "review.html")
+    reviewer = _export(task, out / "reviewer", "reviewer")
+    result = {
+        "synthetic": True,
+        "live_calls": 0,
+        "stage": view["stage"],
+        "approved": False,
+        "before": before["outcomes"],
+        "after": after["outcomes"],
+        "revision_before": before["revision_sha256"],
+        "revision_after": after["revision_sha256"],
+        "blockers": view["blockers"],
+        "warnings": view["warnings"],
+        "solver": trial,
+        "reviewer": reviewer,
+        "html": str(out / "review.html"),
+        "task": str(task),
+        "next": view["next"],
+    }
+    write_json(out / "receipt.json", result)
+    return result
+
+
+def demo(output: Path | None = None) -> dict[str, Any]:
+    target = output or Path("runs") / ("handoff-" + uuid.uuid4().hex[:10])
+    if target.exists() or target.is_symlink():
+        raise ValueError("Choose a new directory for the offline demo")
+    out = target.resolve()
+    if out.is_relative_to(resource("examples/repair-handoff").resolve()):
+        raise ValueError("Put the demo outside the published example")
+    out.mkdir(parents=True, exist_ok=False)
+    token = demo_registry.set(out / "local-state")
+    try:
+        return _run(out)
+    finally:
+        demo_registry.reset(token)

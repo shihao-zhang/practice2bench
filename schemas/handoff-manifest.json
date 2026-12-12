@@ -1,0 +1,72 @@
+{
+  "$defs": {
+    "Member": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Path",
+          "type": "string"
+        },
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ],
+      "title": "Member",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": 1,
+      "default": 1,
+      "title": "Format",
+      "type": "integer"
+    },
+    "audience": {
+      "enum": [
+        "solver",
+        "reviewer"
+      ],
+      "title": "Audience",
+      "type": "string"
+    },
+    "stage": {
+      "enum": [
+        "draft",
+        "approved"
+      ],
+      "title": "Stage",
+      "type": "string"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/Member"
+      },
+      "minItems": 1,
+      "title": "Files",
+      "type": "array"
+    }
+  },
+  "required": [
+    "audience",
+    "stage",
+    "files"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

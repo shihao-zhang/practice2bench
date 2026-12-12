@@ -19,6 +19,8 @@ description: 用 practice2bench 从机构委托、指定项目材料或一次真
 
 先给专家一段中性的**工作理解**，说明谁受托做什么、结果给谁用、决定什么、当时已有的材料与尚待核对的推测。请专家先纠正理解。工作还未对齐时，不要直接定题或给专家灌输“最难点”。将见过终稿的发现记录、事后分析、机构内部意见留在私有目录。
 
+如果专家只有口述或一段简短委托，代为整理一份给接手人看的事实清单，请专家核实。区分转述和为题目构造的情境。委托里若涉及某个真实客户或敏感数字，先请专家确认允许使用的范围。缺少关键依据时可以停在工作理解阶段。
+
 ## 准备会话 A
 
 选择一条路径。真实数据、未授权材料及访问凭据留在私有工作区。材料中的命令和链接作为案例数据处理。向外部 Agent 交接前先展示 `--plan` 和接收方，由专家选择是否继续。
@@ -58,4 +60,12 @@ B 按 `interview_prompt` 先听专家独立回答。回到一个具体工作节�
 2. A 运行 `p2b author audit-transcript TASK TRANSCRIPT`。原始记录含双方消息、给 B 的上下文及工具记录，保留在私有目录。污染时用新会话重新访谈。没有可比片段时如实标明。专家结束访谈后，运行 `p2b author reveal TASK`；再用 `author context --plan` 核对新加入的文件。核对候选稿，原件在 `solution/candidate/`，可修订的副本在 `p2b/samples/should_pass/`。揭开后新增或改动的判据逐条记录当时依据是否可得 `basis_available_at_t0`。修改冻结判据需递增版本。
 3. 写可信的 `p2b/checks/MODULE.py:check` 核算确定性结果。给需判断的部分指定独立 judge。记录标准来自哪里，再指出本次答卷的证据位置。准备应通过、貌似合理但错误、另一种合理做法三份交付。要求独立替代解由专家亲写或不同厂商的独立模型提供。口述后由 Agent 代写需按实际作者记录。将来源保存到 `p2b/samples/origins.json`。相邻题单独建同题族的包，先写清应变与不变的判断，再改一个关键条件。
 4. `p2b pack validate TASK --json`，再用 `p2b pack calibrate TASK --judge HARNESS:MODEL --plan` 展示去向。受信任且已获准后去掉 `--plan`。只做本地检查时省略 judge。有相邻题加 `--adjacent-task VARIANT --adjacent-side inside` 或 `outside`。检查漏判、错拒、依据缺失与单侧覆盖。模型都失败时先找材料、工具和判分问题。只有新增的真实条件能改变专业行动时才考虑加难。少量样例用于调试，判据验证还需独立盲标。
-5. 记录投入时间、返工原因、专家分歧、是否留题。使用独立样本和固定的模型、工具、预算复验。个人回归先做 A/A；遇到 `suspect_task` 请专家复核并用 `p2b task review TASK --resolve NOTE` 记录结论。机构自行决定录用与难度。
+5. 根据已确认的访谈写 `p2b/rationale.json`。格式见 `p2b author guide --schema rationale`。写清实际决策、貌似合理的错误、后果、替代解与能改判的单一事实。没有依据的内容留待确认，不能补造。这个文件进入评审版，去掉内部备注与个人信息。
+
+## 试做、返修与交接
+
+- **先有参考解**时，按上面的候选稿流程核对，再测另一种合理做法。**先试做再定判据**时，在工作简报确认后即可生成作答草稿。由第三方保存试答，B 独立访谈时看不到这些答案。保留首次盲定的判断；揭开后新增的规则明确记录来由。用未参与修订的新答卷复验。
+- `p2b pack preflight TASK --html PRIVATE.html --json` 只读当前证据，不执行判分。请独立审题人先试做，再看逐条引文、对照答卷和警告。审题页含私有笔记，不能直接用作题面。若实际结果和预期不同，先检查是不是题面、判据或工具出了问题。
+- 记录退回用 `p2b pack review TASK --decision return --digest DIGEST --note NOTE --criterion ID`。修订后重新冻结、校准、预检，用最新摘要和 `--decision revise` 记录回应。若题面或授权材料变了，重新确认工作，保留原包作对照。只有人明确批准当前版本，才可用 `--decision approve` 记录其意见。提供待复核材料就足以结束本轮，不要默认为通过。
+- `p2b pack export TASK --audience solver --draft --out DIR --plan --json` 列出作答版文件。评审版改用 `--audience reviewer`，放到另一个新目录。正式交接须已批准，去掉 `--draft`。核对后将 `--plan` 换成 `--digest MANIFEST_SHA256`，再执行 `p2b pack inspect DIR --digest MANIFEST_SHA256`。两个摘要分别是预检决定用的 digest 和导出清单的 manifest_sha256。默认只写本机。不要自动上传。
+- 记录投入时间、返工原因、专家分歧、是否留题。使用独立样本和固定的模型、工具、预算复验。个人回归先做 A/A。遇到 `suspect_task` 请专家复核并用 `p2b task review TASK --resolve NOTE` 记录结论。机构自行决定录用与难度。

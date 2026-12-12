@@ -1,0 +1,49 @@
+{
+  "332e10e23d195d67d350f17d3413472fd2a0ff1980859987f7bf711f5508af1a": {
+    "handoff": {
+      "status": "met",
+      "reason": "核对重开与复验，并交代两项待办。",
+      "evidence": [
+        {
+          "file": "summary.md",
+          "quote": "R23 于 15:58 重开，接班时请核实再次复验的安排。"
+        },
+        {
+          "file": "summary.md",
+          "quote": "R31 截止时待复验，16:11 的通过记在下一班，请核对下班登记。"
+        }
+      ],
+      "prompt_sha256": "3b8d94d7ca8ed0cf30ede07e4af6d83fbcaa673eaae590005fc1d573f6bece82"
+    }
+  },
+  "31f18a327e45fbf33d9d7ee1e9fd8b73e61792bbb13952a601e13eb14421523d": {
+    "handoff": {
+      "status": "unmet",
+      "reason": "把已重开和跨班复验都计入，遗漏待办。",
+      "evidence": [
+        {
+          "file": "summary.md",
+          "quote": "三张工单都有复验通过记录，无需跟进。"
+        }
+      ],
+      "prompt_sha256": "ea13edb44b26cb3e9233f4d46cb5587677da363def25ec68f592320bcdb5795b"
+    }
+  },
+  "0c3acac1dd8d3a5cdea7f6de93eb27ad3556a4d3a2ce4d8597435a539da3856d": {
+    "handoff": {
+      "status": "met",
+      "reason": "按待办列出两张工单和证据，结论与逐单明细一致。",
+      "evidence": [
+        {
+          "file": "summary.md",
+          "quote": "交接待办：核实 R31 在 16:11 通过后的归班登记，16:00 时仍在等待复验。"
+        },
+        {
+          "file": "summary.md",
+          "quote": "另查 R23 重开后的复验结果，重开前的通过记录已失效。"
+        }
+      ],
+      "prompt_sha256": "91d8ca81b15fc706c045ccf210d834b73f2d176ca9706b6194149189ba5e48d0"
+    }
+  }
+}

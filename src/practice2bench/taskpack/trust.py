@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import os
 import re
+from contextvars import ContextVar
 from pathlib import Path
 
 from .storage import bundled_path, digest, fingerprint, load_json, tree, write_json
+
+# An offline replay keeps its disposable check grants inside the replay.
+demo_registry: ContextVar[Path | None] = ContextVar("demo_registry", default=None)
 
 
 def _entry(origin: object) -> Path | None:
     if not isinstance(origin, str) or not re.fullmatch(r"[a-f0-9]{32}", origin):
         return None
-    root = Path(os.environ.get("P2B_HOME", Path.home() / ".p2b"))
+    root = demo_registry.get() or Path(os.environ.get("P2B_HOME", Path.home() / ".p2b"))
     return bundled_path(root, f"known_packs/{origin}.json")
 
 
