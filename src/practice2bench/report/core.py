@@ -460,6 +460,7 @@ def build_report(
                                     "status",
                                     "reason",
                                     "needs_human_review",
+                                    "artifact_evidence",
                                     "violated",
                                     "scored",
                                 )

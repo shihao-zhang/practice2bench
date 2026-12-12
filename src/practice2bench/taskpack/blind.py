@@ -6,7 +6,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .storage import bundled_path, digest, fingerprint, tree
+from .models import WorkConfirmation
+from .storage import bundled_path, digest, fingerprint, load_json, load_yaml, tree
 
 
 def audit_status(state: dict[str, Any]) -> str:
@@ -94,6 +95,30 @@ def blind_record(
 
 
 def check_blind_inputs(pack: Path, state: dict[str, Any]) -> None:
+    source = state.get("source", {})
+    if source.get("kind") == "reconstructed":
+        work = load_json(bundled_path(pack, "p2b/work.json"))
+        if fingerprint(work) != source["brief_sha256"]:
+            raise ValueError("The confirmed work record changed")
+        approved = WorkConfirmation.model_validate(work)
+        brief = approved.snapshot.brief
+        metadata = load_yaml(bundled_path(pack, "p2b/task.yaml"))
+        if (
+            any(
+                metadata.get(name) != getattr(brief, name)
+                for name in ("id", "family", "test_point", "difficulty_source")
+            )
+            or metadata.get("source") != source
+            or approved.snapshot.materials != state["materials"]
+            or approved.snapshot.candidate != state["candidate_hashes"]
+            or load_json(bundled_path(pack, "p2b/deliverables.json"))
+            != brief.deliverables
+            or bundled_path(pack, "instruction.md").read_text("utf-8")
+            != brief.instruction + "\n"
+        ):
+            raise ValueError(
+                "Work scope changed. Prepare and confirm the revised brief again."
+            )
     if frozen_inputs(pack) != state["blind_inputs"]:
         raise ValueError(
             "Frozen interview input changed; restore the original slice evidence"

@@ -21,6 +21,7 @@ Nonblank = Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
 PositiveVersion = Annotated[StrictInt, Field(ge=1)]
 Digest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 Availability = Literal["yes", "no", "unknown"]
+Difficulty = Literal["domain_judgment", "ambiguity", "trap", "missing_material"]
 
 
 class Model(BaseModel):
@@ -39,6 +40,55 @@ class Source(Model):
         return self
 
 
+class WorkMaterial(Model):
+    file: Nonblank
+    origin: Literal["original", "adapted", "constructed"]
+    note: Nonblank
+
+
+class WorkBrief(Model):
+    id: Identifier
+    family: Identifier
+    title: Nonblank
+    role: Nonblank
+    goal: Nonblank
+    recipient: Nonblank
+    instruction: Nonblank
+    difficulty_source: Difficulty
+    test_point: Literal["first_decision", "full_delivery"] = "full_delivery"
+    deliverables: list[Nonblank] = Field(min_length=1)
+    materials: list[WorkMaterial] = Field(min_length=1)
+    assumptions: list[Nonblank] = Field(default_factory=list)
+    open_questions: list[Nonblank] = Field(default_factory=list)
+    noted_at: AwareDatetime | None = None
+
+
+class EpisodeReference(Model):
+    harness: Nonblank
+    trace_sha256: Digest
+    episode_sha256: Digest
+
+
+class WorkSource(Model):
+    kind: Literal["reconstructed"]
+    brief_sha256: Digest
+    episodes: list[EpisodeReference]
+
+
+class WorkSnapshot(Model):
+    brief: WorkBrief
+    episodes: list[EpisodeReference]
+    materials: dict[str, Digest]
+    candidate: dict[str, Digest]
+    prepared_at: AwareDatetime
+
+
+class WorkConfirmation(Model):
+    snapshot: WorkSnapshot
+    note: Nonblank
+    confirmed_at: AwareDatetime
+
+
 class UsageHistory(Model):
     disclosed_to: list[str] = Field(default_factory=list)
     purposes: list[str] = Field(default_factory=list)
@@ -55,10 +105,8 @@ class Task(Model):
     test_point: Literal["first_decision", "full_delivery"]
     fidelity: Literal["full", "partial"]
     answerable_attested: StrictBool
-    difficulty_source: Literal[
-        "domain_judgment", "ambiguity", "trap", "missing_material"
-    ]
-    source: Source
+    difficulty_source: Difficulty
+    source: Source | WorkSource
     usage_history: UsageHistory
     noted_at: AwareDatetime
     first_validated_at: AwareDatetime | None
@@ -78,11 +126,19 @@ class Anchor(Model):
     quote: Nonblank
 
 
+class EvidenceLocation(Model):
+    file: Nonblank
+    first_line: PositiveVersion
+    last_line: PositiveVersion
+    quote_sha256: Digest
+
+
 class Criterion(Model):
     id: Identifier
     statement: Nonblank
     basis: Literal["hard_constraint", "org_convention", "personal_preference"]
     source_anchor: Anchor
+    additional_anchors: list[Anchor] = Field(default_factory=list)
     defect_anchor: Anchor | None
     method: Literal["deterministic", "judged"]
     check: str | None
@@ -96,6 +152,17 @@ class Criterion(Model):
     @property
     def scored(self) -> bool:
         return not self.drafted_after_reveal or self.basis_available_at_t0 == "yes"
+
+    @property
+    def anchors(self) -> list[Anchor]:
+        return [self.source_anchor, *self.additional_anchors]
+
+    def frozen_fields(self) -> dict[str, object]:
+        # Keep the byte identity of a v0.2 criterion with one source.
+        fields = self.model_dump(mode="json")
+        if not self.additional_anchors:
+            del fields["additional_anchors"]
+        return fields
 
     @model_validator(mode="after")
     def check_method(self) -> Self:

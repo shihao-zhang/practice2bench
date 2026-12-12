@@ -1,5 +1,33 @@
 {
   "$defs": {
+    "EpisodeReference": {
+      "additionalProperties": false,
+      "properties": {
+        "harness": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Harness",
+          "type": "string"
+        },
+        "trace_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Trace Sha256",
+          "type": "string"
+        },
+        "episode_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Episode Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "harness",
+        "trace_sha256",
+        "episode_sha256"
+      ],
+      "title": "EpisodeReference",
+      "type": "object"
+    },
     "Source": {
       "additionalProperties": false,
       "properties": {
@@ -79,6 +107,35 @@
       },
       "title": "UsageHistory",
       "type": "object"
+    },
+    "WorkSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "reconstructed",
+          "title": "Kind",
+          "type": "string"
+        },
+        "brief_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Brief Sha256",
+          "type": "string"
+        },
+        "episodes": {
+          "items": {
+            "$ref": "#/$defs/EpisodeReference"
+          },
+          "title": "Episodes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "brief_sha256",
+        "episodes"
+      ],
+      "title": "WorkSource",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -138,7 +195,15 @@
       "type": "string"
     },
     "source": {
-      "$ref": "#/$defs/Source"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Source"
+        },
+        {
+          "$ref": "#/$defs/WorkSource"
+        }
+      ],
+      "title": "Source"
     },
     "usage_history": {
       "$ref": "#/$defs/UsageHistory"

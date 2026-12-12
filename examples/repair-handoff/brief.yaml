@@ -1,0 +1,26 @@
+id: repair-1600
+family: repair-cutoff
+title: 设备返修交接的完成量复核
+role: 售后质量负责人
+goal: 判断哪些工单可以计入本班完成量，并告诉接班人哪些还需跟进。
+recipient: 接班主管
+test_point: full_delivery
+difficulty_source: domain_judgment
+instruction: |
+  以 16:00 为交接时点，根据 rules.md 和 events.csv 复核三张返修单。
+  交付 detail.csv，列名为 ticket,completed，每单一行，计入填 1，未计入填 0。
+  另交 summary.md，写一行“完成量：N”，解释未计入的工单和接班人应核查的事实。
+  可以按工单或下一步行动组织说明。
+deliverables:
+  - detail.csv
+  - summary.md
+materials:
+  - file: rules.md
+    origin: constructed
+    note: 本次演练拟定的交接制度。
+  - file: events.csv
+    origin: constructed
+    note: 合成的跨班工单流转记录，按工单号和时间关联。
+assumptions:
+  - 所有时间都属于同一天，采用现场时区。
+open_questions: []

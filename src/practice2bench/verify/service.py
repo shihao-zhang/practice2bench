@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from practice2bench.taskpack.deliverables import read_deliverables
-from practice2bench.taskpack.models import Criterion
+from practice2bench.taskpack.models import Criterion, EvidenceLocation
 from practice2bench.taskpack.pack import read_criteria, validate_pack
 from practice2bench.taskpack.trust import require_trusted_checks
 
@@ -42,7 +42,7 @@ def _revision(task: Path, frozen: str, criteria: list[Criterion], judge: Judge) 
         for p in files
     }
     definition = {
-        "protocol": 2,
+        "protocol": 3,
         "frozen_pack": frozen,
         "deliverables": read_deliverables(task),
         "files": digests,
@@ -62,13 +62,32 @@ def _revision(task: Path, frozen: str, criteria: list[Criterion], judge: Judge) 
 
 
 def _evidence(criterion: Criterion, artifacts: dict[str, str]) -> JudgeInput:
-    anchor = criterion.source_anchor
     context = criterion.model_dump(
         mode="json",
         include={"id", "version", "statement", "basis", "weight", "clarifiable"},
     )
-    materials = {anchor.file: anchor.quote} if anchor else {}
+    excerpts: dict[str, list[str]] = {}
+    for anchor in criterion.anchors:
+        excerpts.setdefault(anchor.file, []).append(anchor.quote)
+    materials = {name: "\n[…]\n".join(quotes) for name, quotes in excerpts.items()}
     return JudgeInput(context, artifacts, materials)
+
+
+def _locations(result: CheckResult, texts: dict[str, str]) -> list[dict[str, Any]]:
+    locations = []
+    for anchor in result.evidence:
+        text = texts.get(anchor.file)
+        if text is None or text.count(anchor.quote) != 1:
+            raise JudgeFailure("invalid_artifact_evidence")
+        first = text.count("\n", 0, text.index(anchor.quote)) + 1
+        location = EvidenceLocation(
+            file=anchor.file,
+            first_line=first,
+            last_line=first + anchor.quote.rstrip("\n").count("\n"),
+            quote_sha256=hashlib.sha256(anchor.quote.encode()).hexdigest(),
+        )
+        locations.append(location.model_dump(mode="json"))
+    return locations
 
 
 def planned_judging(
@@ -197,6 +216,7 @@ def verify_task(
         if remaining <= 0:
             raise TimeoutError("batch_budget")
         raw = ""
+        locations = []
         try:
             if not criterion.scored:
                 result = CheckResult(
@@ -217,9 +237,13 @@ def verify_task(
                 result, raw = _check(
                     task, artifacts, criterion.check, min(remaining, 30.0)
                 )
+            if result.evidence:
+                if not texts:
+                    texts = read_artifacts(artifacts)
+                locations = _locations(result, texts)
         except JudgeFailure as exc:
             errors.append({"id": criterion.id, "reason": exc.kind})
-            raw = exc.raw
+            raw = exc.raw or raw
             result = CheckResult(status="undecidable", reason=exc.kind)
         except (TimeoutError, OSError) as exc:
             kind = "timeout" if isinstance(exc, TimeoutError) else "unavailable"
@@ -247,6 +271,7 @@ def verify_task(
                 "weight": criterion.weight,
                 "needs_human_review": review,
                 "raw_response": raw,
+                "artifact_evidence": locations,
                 "violated": violated,
                 "scored": grounded,
             }
