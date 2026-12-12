@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.0rc1 · M3-3
+
+- Run `p2b author demo` offline from the installed CLI. Compare a mistaken rejection with its repaired check in a private Chinese review sheet.
+- Inspect frozen sources and answer locations, record a return and response, and bind explicit human approval to the reviewed evidence. Changed inputs require a fresh review.
+- Export separate solver and reviewer directories with pinned manifests. A confirmed assignment can be tried before writing a rubric. Neither export submits a task to an external platform.
+
+M3-1 and M3-2 below are integration steps included in the candidate. The previous stable tag is v0.2.0.
+
 ## v0.3.0a1 · M3-2
 
 - Prepare a trace-free or multi-source assignment and confirm its exact scope before a separate interview. The installed CLI includes the authoring guide and a synthetic brief.

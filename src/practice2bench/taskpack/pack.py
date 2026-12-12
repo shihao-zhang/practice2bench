@@ -29,7 +29,7 @@ from .models import (
     criteria_schema,
 )
 from .samples import KINDS as SAMPLE_NAMES
-from .samples import sample_summary
+from .samples import read_origins, sample_summary
 from .storage import (
     bundled_path,
     digest,
@@ -363,6 +363,28 @@ def _rubric(
     return criteria, history, check_hashes
 
 
+def _shared_sample_parts(pack: Path, state: dict[str, Any]) -> set[str]:
+    """A private contrast may retain one correct file while changing another."""
+    original = state["candidate_hashes"]
+    if state["revealed_at"] is None or len(original) < 2:
+        return set()
+    allowed: set[str] = set()
+    for name, source in read_origins(pack).samples.items():
+        if source.kind not in ("alt_correct", "should_fail"):
+            continue
+        prefix = f"p2b/samples/{name}"
+        files = {
+            member: digest(path) for member, path in tree(bundled_path(pack, prefix))
+        }
+        if files.keys() == original.keys() and files != original:
+            allowed.update(
+                f"{prefix}/{member}"
+                for member, sha in files.items()
+                if original[member] == sha
+            )
+    return allowed
+
+
 def _verify_files(pack: Path, state: dict[str, Any]) -> None:
     check_blind_inputs(pack, state)
     materials = {
@@ -372,7 +394,8 @@ def _verify_files(pack: Path, state: dict[str, Any]) -> None:
         raise ValueError(
             "Material snapshot changed; slice the new evidence into a new pack"
         )
-    # Match complete candidate files, wherever they may have been copied.
+    # Only registered, distinct multi-file contrasts may reuse individual parts.
+    shared = _shared_sample_parts(pack, state)
     candidate_hashes = set(state["candidate_hashes"].values())
     for name, path in tree(pack):
         if state["revealed_at"] is not None and name.startswith(
@@ -381,11 +404,12 @@ def _verify_files(pack: Path, state: dict[str, Any]) -> None:
             continue
         if (
             candidate_hashes
+            and name not in shared
             and path.stat().st_size
             and digest(path) in candidate_hashes
         ):
             raise ValueError(
-                f"Candidate file outside revealed solution or should_pass: {name}"
+                f"Candidate file outside the revealed solution or permitted samples: {name}"
             )
 
 
