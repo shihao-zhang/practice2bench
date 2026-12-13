@@ -1,0 +1,22 @@
+id: retention-review
+family: retention
+title: 投委会材料复核
+role: 商业尽调负责人
+goal: 判断管理层的两项表述能否同时写入投委会摘要。
+recipient: 投资经理
+test_point: full_delivery
+difficulty_source: domain_judgment
+instruction: |
+  你负责商业尽调。明早开投委会，投资经理想在摘要里保留这句话。
+
+  “本期老客户的年订阅额增长了 12%，按客户家数计算的续约率也提高了。”
+
+  核对两项表述。在 memo.md 写一段可以直接采用的摘要，并说明判断依据。另交 numbers.csv，表头为 metric,value，每个指标一行。用 opening 和 closing 填期初客户在两时点的年订阅额，用 due 和 renewed 填本期到期和续约家数。金额以万元为单位，只填数字。指标顺序不限。
+deliverables: [memo.md, numbers.csv]
+materials:
+  - file: notes.md
+    origin: constructed
+    note: 统一口径、销售交接与双方确认函。
+  - file: contracts.csv
+    origin: constructed
+    note: 合成订阅台账。

@@ -84,9 +84,9 @@ def test_work_and_result_schemas():
         ROOT / "skills/p2b-author/SKILL.md"
     ).read_text("utf-8")
     assert cli("author", "guide", "--schema", "brief") == WorkBrief.model_json_schema()
-    assert cli("author", "guide", "--example")["text"] == (EX / "brief.yaml").read_text(
-        "utf-8"
-    )
+    assert cli("author", "guide", "--example", "--case", "repair")["text"] == (
+        EX / "brief.yaml"
+    ).read_text("utf-8")
     for name, model in [
         ("work-brief", WorkBrief),
         ("work-confirmation", WorkConfirmation),

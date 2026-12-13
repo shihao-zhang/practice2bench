@@ -35,6 +35,20 @@ where = ["src"]
 
 "share/practice2bench/examples/repair-handoff/answers/alt_carbon" = ["examples/repair-handoff/answers/alt_carbon/detail.csv", "examples/repair-handoff/answers/alt_carbon/summary.md"]
 
+"share/practice2bench/examples/professional" = ["examples/professional/worksheet.py"]
+"share/practice2bench/examples/diligence" = [
+    "examples/diligence/brief.yaml", "examples/diligence/workshop.json", "examples/diligence/recordings.json",
+]
+"share/practice2bench/examples/diligence/materials" = [
+    "examples/diligence/materials/notes.md", "examples/diligence/materials/contracts.csv",
+]
+"share/practice2bench/examples/research" = [
+    "examples/research/brief.yaml", "examples/research/workshop.json", "examples/research/recordings.json",
+]
+"share/practice2bench/examples/research/materials" = [
+    "examples/research/materials/notes.md", "examples/research/materials/stations.csv",
+]
+
 [dependency-groups]
 dev = ["ruff>=0.11", "mypy>=1.15", "pytest>=8", "types-PyYAML>=6"]
 

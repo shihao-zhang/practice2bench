@@ -1,5 +1,7 @@
 # Authoring and freezing a task
 
+[Try the two offline professional exercises](practice.md) before starting with private work.
+
 ## Keep a professional judgment intact
 
 Before confirmation, compare `confirmation_view.private_brief` with `confirmation_view.solver` from `author prepare` or `author status`. The latter lists exactly the instruction, named inputs, deliverables and test point intended for a solver. Keep private assumptions and hindsight out of it. If the receiver needs an unstated constraint, agree on visible wording with the expert and prepare a new brief. Ask one question at a time. A correction, a successful review or a genuine disagreement is enough to start.
