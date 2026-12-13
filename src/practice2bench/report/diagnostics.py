@@ -31,9 +31,55 @@ def _violations(run: Run) -> set[str]:
     return bad
 
 
+def _support(runs: list[Run], shared: set[str]) -> dict[str, Any]:
+    """Give reviewers context, without equating calibration with an expert ruling."""
+    support = {}
+    for cid in sorted(shared):
+        independent = set()
+        rejected = set()
+        for r in runs:
+            view = r.coverage or {}
+            if not view.get("calibrated_at") or "sample_calibration_stale" in view.get(
+                "warnings", []
+            ):
+                continue
+            positives = set(view.get("independent_alternatives", []))
+            passed = {
+                o["sample"]
+                for o in view.get("observations", [])
+                if o["outcome"] == "pass" and o.get("task_revision") == r.pack_revision
+            }
+            for c in view.get("criteria", []):
+                if c["id"] != cid:
+                    continue
+                independent.update(positives & passed & set(c.get("inside", [])))
+                rejected.update(c.get("unexpected_rejections", []))
+        support[cid] = {
+            "accepted_independent": sorted(independent),
+            "unexpected_rejections": sorted(rejected),
+        }
+    return support
+
+
 def screen(runs: list[Run], requested: tuple[str, ...] = ()) -> dict[str, Any] | None:
     eligible = [r for r in runs if r.outcome in {"pass", "valid_fail"}]
     configs = {r.config for r in runs} | set(requested)
+    pack_revisions = {r.pack_revision for r in runs}
+    revision = runs[0].pack_revision if len(pack_revisions) == 1 else None
+    review = local_resolution(runs[0].task, revision) if revision else None
+    if review and (
+        review.task_id != runs[0].task or review.revision_sha256 != revision
+    ):
+        review = None
+    if review and review.decision == "task_defect":
+        return {
+            "status": "task_defect",
+            "resolution": review.model_dump(mode="json"),
+            "criteria": review.criteria,
+            "valid_runs": len(eligible),
+            "combinations": sorted(configs),
+            "explanation": "Confirmed task defect. Fix and revalidate before including this task.",
+        }
     if (
         len(configs) < 2
         or {r.config for r in eligible} != configs
@@ -63,7 +109,11 @@ def screen(runs: list[Run], requested: tuple[str, ...] = ()) -> dict[str, Any] |
         }:
             vendors[r.config].add(vendor.lower())
     distinct = {v for subset in vendors.values() for v in subset}
-    if len(distinct) < 2 or any(len(subset) > 1 for subset in vendors.values()):
+    if (
+        len(distinct) < 2
+        or set(vendors) != configs
+        or any(len(subset) > 1 for subset in vendors.values())
+    ):
         return None
     shared = set.intersection(*(_violations(r) for r in eligible))
     if not shared:
@@ -75,22 +125,18 @@ def screen(runs: list[Run], requested: tuple[str, ...] = ()) -> dict[str, Any] |
         "combinations": sorted(configs),
         "vendors": sorted(distinct),
         "explanation": SUSPECT_NOTE,
+        "calibration": _support(eligible, shared),
     }
-    task_revisions = {r.pack_revision for r in eligible}
-    if len(task_revisions) == 1:
-        revision = eligible[0].pack_revision
-        if revision:
-            resolution = local_resolution(eligible[0].task, revision)
-            if (
-                resolution
-                and resolution.task_id == eligible[0].task
-                and resolution.revision_sha256 == revision
-                and max(r.ended_timestamp or r.timestamp for r in eligible)
-                <= resolution.reviewed_at.timestamp()
-            ):
-                result.update(
-                    status="reviewed", resolution=resolution.model_dump(mode="json")
-                )
+    if (
+        review
+        and (not review.criteria or shared.issubset(review.criteria))
+        and (
+            review.decision == "genuine_difficulty"
+            or max(r.ended_timestamp or r.timestamp for r in eligible)
+            <= review.reviewed_at.timestamp()
+        )
+    ):
+        result.update(status="reviewed", resolution=review.model_dump(mode="json"))
     return result
 
 
@@ -111,10 +157,40 @@ def diagnostic_lines(task: dict[str, Any]) -> list[tuple[str, str]]:
     lines: list[tuple[str, str]] = []
     if issue := task.get("review"):
         lines.append(("h3", "疑似题目问题 · Suspect task review"))
-        if issue["status"] == "reviewed":
+        for cid, proof in issue.get("calibration", {}).items():
+            if proof["unexpected_rejections"]:
+                lines.append(
+                    (
+                        "p",
+                        f"{cid} · 校准曾误拒 {', '.join(proof['unexpected_rejections'])}。请优先核对判据。",
+                    )
+                )
+            elif proof["accepted_independent"]:
+                lines.append(
+                    (
+                        "p",
+                        f"{cid} · 独立正例 {', '.join(proof['accepted_independent'])} 已通过。请核实是否属于真实难点。",
+                    )
+                )
+            else:
+                lines.append(
+                    ("p", f"{cid} · 缺少本版通过的独立正例，建议先请同行试做。")
+                )
+        if issue["status"] == "task_defect":
+            lines.append(
+                (
+                    "p",
+                    "专家确认本版题目存在缺陷，修订前不计入能力比较。"
+                    + issue["resolution"]["note"],
+                )
+            )
+        elif issue["status"] == "reviewed":
             decision = issue["resolution"]
             lines.append(
-                ("p", f"专家已复核 · {decision['reviewed_at']} · {decision['note']}")
+                (
+                    "p",
+                    f"专家已复核 · {decision.get('decision', 'reviewed')} · {decision['reviewed_at']} · {decision['note']}",
+                )
             )
         else:
             lines.append(

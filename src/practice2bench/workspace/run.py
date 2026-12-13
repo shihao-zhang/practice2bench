@@ -127,8 +127,26 @@ def perform(
         finally:
             if worker:
                 worker.remove()
-            recorded = events(log)
+            try:
+                recorded = events(log)
+                if not all(isinstance(e, dict) for e in recorded):
+                    raise ValueError("unexpected workspace record")
+            except (ValueError, OSError) as exc:
+                raise RuntimeError("tool_policy_unverified") from exc
             log.with_suffix(".ready").unlink(missing_ok=True)
+            if any(
+                e.get("status")
+                not in {
+                    "ok",
+                    "policy_denied",
+                    "tool_error",
+                    "boundary_violation",
+                    "timeout",
+                    "infra_error",
+                }
+                for e in recorded
+            ):
+                raise RuntimeError("tool_policy_unverified")
             if any(e["status"] == "boundary_violation" for e in recorded):
                 raise BoundaryViolation("boundary_violation")
             if any(e["status"] == "timeout" for e in recorded):

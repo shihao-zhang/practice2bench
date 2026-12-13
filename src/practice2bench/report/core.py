@@ -11,6 +11,7 @@ from typing import Any
 
 from .diagnostics import coverage_records, screen
 from .statistics import comparison_decision
+from .views import attrition_delta, views
 
 OUTCOMES = ("pass", "valid_fail", "timeout", "infra_error", "undecidable")
 HEURISTIC = (
@@ -37,9 +38,12 @@ class Run:
     info: dict[str, Any]
     judge_blocked: str | None
     excluded: bool = False
+    confirmed_defect: bool = False
     pack_revision: str | None = None
     ended_timestamp: float | None = None
     coverage: dict[str, Any] | None = None
+    eligible_task: bool = True
+    judge_error_only: bool = False
 
     @classmethod
     def load(cls, directory: Path) -> Run:
@@ -101,6 +105,7 @@ class Run:
                     "trial",
                     "batch_id",
                     "phase",
+                    "policy_attempts",
                 )
                 if k in meta
             }
@@ -117,7 +122,20 @@ class Run:
             flow = verdict.get("data_flow_plan") or meta.get("data_flow_plan", {}).get(
                 "grading", {}
             )
+            judges = {
+                row["id"]
+                for row in rows
+                if row.get("method") == "judged" and row.get("scored", True)
+            }
+            errors = verdict.get("errors", [])
             return cls(
+                eligible_task=verdict.get("scoring_eligible", True) is True,
+                judge_error_only=bool(
+                    errors
+                    and not verdict.get("reason")
+                    and meta.get("canary_intact") is not False
+                    and all(err.get("id") in judges for err in errors)
+                ),
                 id=meta.get("run_id", directory.name),
                 task=task,
                 config=meta.get("combo_sha256") or meta["config_sha256"],
@@ -169,10 +187,14 @@ def read_runs(roots: list[Path]) -> list[Run]:
 def _counts(runs: list[Run]) -> dict[str, int]:
     outcomes = Counter(r.outcome for r in runs)
     excluded = sum(r.excluded and r.outcome in {"pass", "valid_fail"} for r in runs)
+    defects = sum(
+        r.confirmed_defect and r.outcome in {"pass", "valid_fail"} for r in runs
+    )
     return {
-        "passed": outcomes["pass"],
+        "passed": sum(r.outcome == "pass" and not r.excluded for r in runs),
         "eligible": outcomes["pass"] + outcomes["valid_fail"] - excluded,
-        "excluded_suspect_task": excluded,
+        "excluded_suspect_task": excluded - defects,
+        "excluded_task_defect": defects,
         "runs": len(runs),
         **{outcome: outcomes[outcome] for outcome in OUTCOMES},
     }
@@ -211,10 +233,16 @@ def _aa(runs: list[Run], config: str) -> dict[str, Any]:
     ]
     middle = len(eligible) // 2
     early, late = _counts(eligible[:middle]), _counts(eligible[middle:])
-    noise = abs(_ratio(early) - _ratio(late)) if middle else None
+    rates = views(pool)
+    noise = (
+        abs(_ratio(early) - _ratio(late))
+        if middle and rates["full"]["available"]
+        else None
+    )
     return {
         "config": config,
         "counts": _counts(pool),
+        "score_views": rates,
         "early": early,
         "late": late,
         "observed_spread": _fraction(noise) if noise is not None else None,
@@ -317,9 +345,11 @@ def build_report(
         runs = [r for r in records if r.task == task_id]
         issue = screen(runs, tuple(ab or ()))
         suspect = bool(issue and issue["status"] == "suspect_task")
-        if suspect:
+        defect = bool(issue and issue["status"] == "task_defect")
+        if suspect or defect:
             for run in runs:
                 run.excluded = True
+                run.confirmed_defect = defect
         pools = {
             cfg: [r for r in runs if r.config == cfg]
             for cfg in sorted({r.config for r in runs})
@@ -331,6 +361,10 @@ def build_report(
                 raise ValueError(
                     "One combination produced different effective settings"
                 )
+        score_views = {
+            cfg: views([r for r in pool if r.id not in historical_ids])
+            for cfg, pool in pools.items()
+        }
         baseline = aa or (ab[0] if ab else None)
         reference_runs = (
             [r for r in runs if r.id in historical_ids] if historical else runs
@@ -406,8 +440,32 @@ def build_report(
                 comparison.update(
                     conclusion="inconclusive", reason="independent_baseline_required"
                 )
-            if suspect:
-                comparison["reason"] = "suspect_task"
+            left, right = (score_views.get(cfg, views([])) for cfg in pair)
+            delta = attrition_delta(left["attrition"], right["attrition"])
+            comparison["attrition"] = {
+                "a": left["attrition"],
+                "b": right["attrition"],
+                "difference": delta,
+                "warning": delta not in {None, "0/1"},
+            }
+            if any(
+                v["full"]["reason"] == "incomplete_judging"
+                for v in (left, right, pair_ref["score_views"])
+            ):
+                comparison.update(
+                    conclusion="inconclusive",
+                    reason="incomplete_judging",
+                    difference=None,
+                    p_value=None,
+                    attribution=None,
+                )
+            if suspect or defect:
+                comparison.update(
+                    conclusion="inconclusive",
+                    reason="task_defect" if defect else "suspect_task",
+                    difference=None,
+                    p_value=None,
+                )
             comparison["changes"] = _differences(
                 pools.get(pair[0], []), pools.get(pair[1], [])
             )
@@ -424,6 +482,8 @@ def build_report(
             {
                 "id": task_id,
                 "suspect_task": suspect,
+                "task_defect": defect,
+                "score_views": score_views,
                 "review": issue,
                 "boundary_coverage": coverage_records(runs),
                 "combinations": counts_by_combo,
@@ -449,7 +509,8 @@ def build_report(
                         "task_version": r.version,
                         "rubric_revision": r.revision,
                         "outcome": r.outcome,
-                        "excluded_suspect_task": r.excluded,
+                        "excluded_suspect_task": r.excluded and suspect,
+                        "excluded_task_defect": r.excluded and defect,
                         "reason": r.reason,
                         "criteria": [
                             {
@@ -458,6 +519,7 @@ def build_report(
                                     "id",
                                     "version",
                                     "status",
+                                    "method",
                                     "reason",
                                     "needs_human_review",
                                     "artifact_evidence",
@@ -484,6 +546,20 @@ def build_report(
                 else "Pin the SUT and judge model IDs and identify their vendors.",
             }
         )
+    for task in tasks:
+        for pair in task["comparisons"]:
+            diff = pair["attrition"]
+            if diff["warning"]:
+                alerts.append(
+                    {
+                        "reason": "attrition_difference",
+                        "task_id": task["id"],
+                        "config_a": pair["config_a"],
+                        "config_b": pair["config_b"],
+                        **diff,
+                        "action": f"{task['id']} · 作废比例不同，{pair['config_a']} 为 {diff['a']['rate']}，{pair['config_b']} 为 {diff['b']['rate']}。结论仅描述有效运行，请核对超时、基础设施错误和无法判定的原因。",
+                    }
+                )
     if ab and len(ab) > 2:
         alerts.append(
             {

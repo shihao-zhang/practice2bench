@@ -2,6 +2,8 @@
 
 An A/B direction requires at least 5 eligible observations per group, 4 eligible A/A observations, and a two-sided Fisher p-value ≤ 0.05. The absolute difference must also exceed the spread between the chronological A/A halves (a descriptive heuristic).
 
+attrition\_difference — within-noise · 作废比例不同，cfgA 为 0/2，cfgB 为 3/4。结论仅描述有效运行，请核对超时、基础设施错误和无法判定的原因。
+
 ## improves
 
 - cfgA — passed 0/5 eligible, 5 runs, 5 valid failures, 0 timeout, 0 infrastructure error, 0 undecidable

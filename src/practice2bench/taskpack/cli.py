@@ -118,7 +118,9 @@ def _calibrate(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _review(args: argparse.Namespace) -> dict[str, Any]:
-    return resolve_task(args.task_dir, args.resolve)
+    return resolve_task(
+        args.task_dir, args.resolve, decision=args.decision, criteria=args.criterion
+    )
 
 
 def _preflight(args: argparse.Namespace) -> dict[str, Any]:
@@ -272,6 +274,17 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     review.add_argument("task_dir", type=Path)
     review.add_argument(
         "--resolve", required=True, help="Record your findings and decision"
+    )
+    review.add_argument(
+        "--decision",
+        choices=("genuine_difficulty", "task_defect", "reviewed"),
+        default="reviewed",
+        help="Record a persistent decision on this revision, or clear existing runs only",
+    )
+    review.add_argument(
+        "--criterion",
+        action="append",
+        help="Limit a difficulty decision to the specified failing criteria (repeatable)",
     )
     review.set_defaults(handler=_review)
     author = subparsers.add_parser("author", help="Conduct a blind expert interview")

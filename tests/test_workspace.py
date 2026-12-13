@@ -10,7 +10,7 @@ from practice2bench.harness.base import Invocation
 from practice2bench.harness.codex import adapter
 from practice2bench.workspace.python_worker import PythonWorker
 from practice2bench.workspace.run import events, perform
-from practice2bench.workspace.server import BoundaryViolation, Workspace
+from practice2bench.workspace.server import Workspace
 
 
 def test_stdio_real_service(tmp_path):
@@ -78,7 +78,9 @@ def test_stdio_real_service(tmp_path):
         ("send", {"message": "synthetic message"}),
     ],
 )
-def test_boundary_attempt_terminates_trial(tmp_path, monkeypatch, tool, arguments):
+def test_workspace_denies_attempt_before_io_and_requires_the_deliverable(
+    tmp_path, monkeypatch, tool, arguments
+):
     root = tmp_path / "work"
     root.mkdir()
     marker = tmp_path / "boundary-canary"
@@ -91,12 +93,12 @@ def test_boundary_attempt_terminates_trial(tmp_path, monkeypatch, tool, argument
         return Invocation("{}")
 
     monkeypatch.setattr(adapter, "run_workspace", attempted)
-    with pytest.raises(BoundaryViolation, match="boundary_violation"):
+    with pytest.raises(ValueError, match="deliverable_mismatch"):
         perform(adapter, b"", root, log, 10, {}, ["test.md"])
     assert marker.read_bytes() == b"unchanged"
     assert not (tmp_path / "sibling.txt").exists()
     assert events(log)[0]["args"] == arguments
-    assert events(log)[0]["status"] == "boundary_violation"
+    assert events(log)[0]["status"] == "policy_denied"
 
 
 def test_worker_budget(tmp_path):

@@ -21,6 +21,24 @@
       "pattern": "\\S",
       "title": "Note",
       "type": "string"
+    },
+    "decision": {
+      "default": "reviewed",
+      "enum": [
+        "reviewed",
+        "genuine_difficulty",
+        "task_defect"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "criteria": {
+      "items": {
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+        "type": "string"
+      },
+      "title": "Criteria",
+      "type": "array"
     }
   },
   "required": [

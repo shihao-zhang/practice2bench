@@ -29,6 +29,7 @@ class Invocation:
     text: str
     actual_model: str | None = None
     usage: dict[str, Any] | None = None
+    policy_attempts: tuple[dict[str, str], ...] = ()
 
 
 class Harness(Protocol):

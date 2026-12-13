@@ -47,6 +47,7 @@ _RATIONALE = {
     "counterfactual": "只改一个事实",
 }
 _ISSUE = {
+    "confirmed_task_defect": "专家已确认本版有题目缺陷。修订并重新核对后再提交。",
     "sample_calibration_stale": "样本、判据或录音有变化，需要重新校准。",
     "samples_not_calibrated": "还没有本版的试做记录。",
     "missing_sample": "缺少对照答卷",

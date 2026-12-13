@@ -170,6 +170,14 @@ def _snapshot(task: Path) -> dict[str, Any]:
     warnings: list[str] = list(view["warnings"])
     if not frozen["scoring_eligible"]:
         blockers.append("ineligible_task")
+    for review in reversed(state.get("task_reviews", [])):
+        if (
+            review.get("task_id") == meta.id
+            and review.get("revision_sha256") == frozen["revision_sha256"]
+        ):
+            if review.get("decision") == "task_defect":
+                blockers.append("confirmed_task_defect")
+            break
     if not state["revealed_at"]:
         blockers.append("unfinished_interview")
     if frozen["interview_audit"] == "not_audited" or not any(
