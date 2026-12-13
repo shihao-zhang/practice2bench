@@ -44,7 +44,11 @@ uv run --locked p2b author demo --case research --variant --out runs/claim-chang
 - [M4-1 · 访谈与判分](https://github.com/shihao-zhang/practice2bench/pull/19)　私有工作理解和作答材料并排核对，选段随判据冻结。个人偏好可只作反馈。用已安装的 v0.3.1 工单题包复核，题包指纹与两份原交接清单保持一致。
 - [M4-2 · 双案例](https://github.com/shihao-zhang/practice2bench/pull/20)　两组作答版各只有一行发生变化。保留工单与差旅路径。演练页已按 320、390、1360 像素宽度核对，并检查了匿名选择和离线显示。
 - [M4-3 · 机构试点](https://github.com/shihao-zhang/practice2bench/pull/21)　分别核对投入、首次盲审、机构收录和同条件复测。未完成、已知存量和跨流程重复均单列。示例计数来自合成数据。
-- M4-4 · 安装与入口　中英文首页使用同一组命令，中文兼容页与默认页逐字节同步。保留作者提供的架构图。检查候选包时运行 `uv run --locked ruff check .`、`uv run --locked ruff format --check .`、`uv run --locked mypy --strict src/` 和 `uv run --locked pytest`。
+- [M4-4 · 安装与入口](https://github.com/shihao-zhang/practice2bench/pull/22)　中英文首页使用同一组命令，中文兼容页与默认页逐字节同步。保留作者提供的架构图。检查候选包时运行 `uv run --locked ruff check .`、`uv run --locked ruff format --check .`、`uv run --locked mypy --strict src/` 和 `uv run --locked pytest`。
+
+### 本机安装核对
+
+在独立的 Python 3.11 虚拟环境安装候选 wheel，107 份模块与资源和受测源码逐字节一致，113 个包成员的清单已核对。两份原题、两份变体和旧工单演练均通过。另一个独立环境先安装 v0.3.1 生成题包，再升级到候选版。冻结版本、预检摘要、证据、返修状态和两份交接清单均未改变。
 
 ## 仍需真实验收
 

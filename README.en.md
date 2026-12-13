@@ -4,7 +4,7 @@
 
 **[v0.4.0rc1 candidate](docs/release-v0.4.0rc1.md) · [v0.3.1 stable](https://github.com/shihao-zhang/practice2bench/releases/tag/v0.3.1) · Python 3.11+ · [MIT](LICENSE) · [中文](README.md)**
 
-[Design notes](https://zyxooo.com/practice2bench/) · [First task](docs/authoring.md) · [Institutional pilot](docs/pilot.en.md)
+[Design notes](https://zyxooo.com/practice2bench/) · [First task](docs/expert.en.md) · [Institutional pilot](docs/pilot.en.md)
 
 ## Five-minute walkthrough
 

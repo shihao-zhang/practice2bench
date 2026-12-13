@@ -41,6 +41,8 @@ def test_bilingual_structure_and_commands():
         assert "p2b author demo --case research --out runs/paper" in body
         assert "p2b author demo --case repair" in body
         assert "p2b pilot report" in body
+        guide = "expert.en.md" if language else "expert.md"
+        assert f"](docs/{guide})" in body
         assert "p2b author demo" in commands[0] and len(commands[0].splitlines()) == 3
         assert body.index("p2b author demo") < body.index(
             "](docs/images/architecture.png)"
