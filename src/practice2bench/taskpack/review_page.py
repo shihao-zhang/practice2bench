@@ -70,6 +70,10 @@ _ISSUE = {
     "ambiguous_quote": "同一引文出现多次，列出的是首处",
     "excluded_from_scoring": "此项已排除计分",
     "personal_preference": "请核实个人偏好是否应计分",
+    "no_decision_rule": "找不到能区分专业判断的必检项。只看偏好或可澄清项无法验证核心能力。",
+    "missing_accepted_alternative": "补一份不同但合格的解法，确认这条判据能接受它",
+    "missing_counterexample": "这条要求还没拒绝过对应错答。试试结论碰巧对、理由却错的答卷",
+    "check_rejection_basis": "错答缺少这条判据的证据位置。若漏交内容无从定位，请注明",
     "inside_only": "只测过应满足的一侧",
     "outside_only": "只测过应拒绝的一侧",
     "unobserved": "尚未触及判据边界",
@@ -236,7 +240,14 @@ def _basis(task: Path, r: dict[str, Any]) -> str:
             for row in c["sources"]
         )
         method = "确定性检查" if c["method"] == "deterministic" else "判断式评分"
+        if c.get("claim_quote"):
+            sources = (
+                f"<blockquote>待审主张 · instruction.md<br>{escape(c['claim_quote'])}</blockquote>"
+                + sources
+            )
         state = "计分" if c["scored"] else "不计分"
+        if c.get("feedback_only"):
+            state = "只给人反馈，不发给 judge"
         rows.append(
             f'<article><h3>{escape(c["statement"])}</h3><div class="meta">{escape(c["id"])} · v{c["version"]}　{_BASIS[c["basis"]]} / {method} / {state}</div><details><summary>核对 {len(c["sources"])} 处依据</summary>{sources}</details></article>'
         )
@@ -286,6 +297,7 @@ def _render(task: Path, r: dict[str, Any]) -> str:
 <section><h2><span class="num">03</span>交接前还要确认什么？</h2>
 {_issues(r["blockers"])}
 {_issues(r["warnings"]) if r["warnings"] else ""}
+{_issues(r["calibration_gaps"]) if r["calibration_gaps"] else ""}
 <div class="end"><h3>{status}</h3>{action}</div>
 <p data-role="boundary">{limit} 本机批准只记录交接决定。题目是否收录、能否区分目标模型，需要机构另行验证。</p>
 <details><summary>核对本次复核指纹</summary><p>判据与材料</p><code>{r["revision_sha256"]}</code><p>本次复核（含历史）</p><code>{r["digest"]}</code></details>

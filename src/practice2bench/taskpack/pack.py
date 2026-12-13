@@ -338,6 +338,15 @@ def _rubric(
         )
         if item.drafted_after_reveal and item.basis_available_at_t0 is None:
             raise ValueError(f"{item.id}: set basis_available_at_t0 after reveal")
+        if item.claim_quote is not None:
+            prompt = bundled_path(pack, "instruction.md").read_text(
+                encoding="utf-8-sig"
+            )
+            start = prompt.find(item.claim_quote)
+            if start == -1 or prompt.find(item.claim_quote, start + 1) != -1:
+                raise ValueError(
+                    f"{item.id}: claim_quote must occur exactly once in instruction.md"
+                )
         seen = set()
         for anchor in item.anchors:
             key = (anchor.file, anchor.quote)

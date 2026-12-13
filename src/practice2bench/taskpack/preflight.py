@@ -73,17 +73,19 @@ def _criterion(
     anchors = [_anchor(task, a) for a in c.anchors]
     if any(a["ambiguous"] for a in anchors):
         warnings.append(f"ambiguous_quote:{c.id}")
-    if not c.scored:
+    if not c.scored and not c.feedback_only:
         warnings.append(f"excluded_from_scoring:{c.id}")
-    elif row["coverage"] != "both":
+    elif c.scored and row["coverage"] != "both":
         warnings.append(f"{row['coverage']}:{c.id}")
     if row["needs_human_review"] and c.scored:
         warnings.append(f"judge_needs_human_review:{c.id}")
-    if c.basis == "personal_preference":
+    if c.basis == "personal_preference" and not c.feedback_only:
         warnings.append(f"personal_preference:{c.id}")
     return {
         **row,
         "statement": c.statement,
+        **({"claim_quote": c.claim_quote} if c.claim_quote is not None else {}),
+        **({"feedback_only": True} if c.feedback_only else {}),
         "basis": c.basis,
         "method": c.method,
         "scored": c.scored,
@@ -245,6 +247,42 @@ def _snapshot(task: Path) -> dict[str, Any]:
     }
 
 
+def _calibration_gaps(data: dict[str, Any]) -> list[str]:
+    """Diagnostics derived from the reviewed evidence, not new approval rules."""
+    samples = {item["sample"]: item for item in data["samples"]}
+    rules = [
+        c
+        for c in data["criteria"]
+        if c["scored"]
+        and c["basis"] != "personal_preference"
+        and (c["weight"] < 0 or not c["clarifiable"])
+    ]
+    if not rules:
+        return ["no_decision_rule"]
+    gaps = []
+    for c in rules:
+        cid = c["id"]
+        if not any(
+            name in samples
+            and samples[name]["kind"] == "alt_correct"
+            and samples[name]["outcome"] == "pass"
+            for name in c["inside"]
+        ):
+            gaps.append(f"missing_accepted_alternative:{cid}")
+        rejected = [
+            samples[name]
+            for name in c["outside"]
+            if name in samples
+            and samples[name]["kind"] == "should_fail"
+            and samples[name]["outcome"] == "valid_fail"
+        ]
+        if not rejected:
+            gaps.append(f"missing_counterexample:{cid}")
+        elif not any(item["evidence"].get(cid) for item in rejected):
+            gaps.append(f"check_rejection_basis:{cid}")
+    return gaps
+
+
 def preflight(task: Path) -> dict[str, Any]:
     """Bind the review to the task, calibration, local decisions and their sequence."""
     data = _snapshot(task)
@@ -282,6 +320,7 @@ def preflight(task: Path) -> dict[str, Any]:
     return {
         **data,
         "history": entries,
+        "calibration_gaps": _calibration_gaps(data),
         "stage": stage,
         "next": action,
         "evidence_sha256": evidence,
