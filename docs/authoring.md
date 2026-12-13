@@ -16,11 +16,11 @@ Read `calibration_gaps` on `pack preflight` before handing a draft to a peer. A 
 
 Use `p2b author guide` to read the Skill from the installed distribution. The interviewer asks about the work, one decision at a time. The authoring agent handles the files. `author guide --example` prints a synthetic brief and `author guide --schema brief` prints the input contract.
 
-From a checkout, try these commands with a new output directory.
+From a checkout, preview the research assignment, including the source of the claim being reviewed. A candidate is optional. Use a fresh output directory.
 
 ~~~sh
-p2b author prepare examples/repair-handoff/brief.yaml --materials examples/repair-handoff/materials --final examples/repair-handoff/answers/should_pass --out bench/work --plan
-p2b author prepare examples/repair-handoff/brief.yaml --materials examples/repair-handoff/materials --final examples/repair-handoff/answers/should_pass --out bench/work --json
+p2b author prepare examples/research/brief.yaml --materials examples/research/materials --out bench/work --plan
+p2b author prepare examples/research/brief.yaml --materials examples/research/materials --out bench/work --json
 p2b author status bench/work --json
 ~~~
 

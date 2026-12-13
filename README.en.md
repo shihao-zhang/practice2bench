@@ -1,43 +1,47 @@
 # practice2bench
 
-Turn a professional decision into a task someone else can attempt, review and revise. Try it first on your own agent to see whether it still meets your standards after a change in model, instructions or tools. You can also invite a colleague to try it independently.
+**Turn professional judgment into a task a peer or an AI agent can attempt independently.** Start with an assignment, selected documents or a correction you made. An authoring agent helps draft the task, trace the evidence and test competing answers. The expert decides what matters and which alternatives are sound.
 
-**[v0.3.1](https://github.com/shihao-zhang/practice2bench/releases/tag/v0.3.1) · Python 3.11+ · [MIT](LICENSE) · [中文](README.md)**
+**[v0.4.0rc1 candidate](docs/release-v0.4.0rc1.md) · [v0.3.1 stable](https://github.com/shihao-zhang/practice2bench/releases/tag/v0.3.1) · Python 3.11+ · [MIT](LICENSE) · [中文](README.md)**
 
-[Design article](https://zyxooo.com/practice2bench/) · [First task guide in Chinese](docs/expert.md) · [Release evidence](docs/release-v0.3.1.md)
+[Design notes](https://zyxooo.com/practice2bench/) · [First task](docs/expert.en.md) · [Institutional pilot](docs/pilot.en.md)
 
 ## Five-minute walkthrough
 
-One repair ticket passed retesting at handoff. An earlier pass on another ticket was followed by a reopening. Which tickets count? Install Git and [uv](https://docs.astral.sh/uv/) and run these commands in a fresh directory. The initial install needs a connection. The exercise runs offline without a model account.
+**“Annual subscriptions from existing customers grew 12%, and a larger share of customers renewed.”** Would you sign off on that sentence for tomorrow’s investment committee?
+
+Install Git and [uv](https://docs.astral.sh/uv/) and run the following in a fresh directory. Setup requires a connection. The exercises run offline in Chinese without a model account.
 
 ~~~sh
-git clone --branch v0.3.1 --depth 1 https://github.com/shihao-zhang/practice2bench.git
+git clone --branch codex/v0.4-integration --depth 1 https://github.com/shihao-zhang/practice2bench.git
 cd practice2bench
 uv run --locked p2b author demo --out runs/first-task
 ~~~
 
-Open **`runs/first-task/review.html`**. Read the materials before expanding the four answers. One correct answer is rejected because of row order. Once the unnecessary rule is removed, it passes and the wrong answer still fails. The Chinese-language exercise uses synthetic materials and recorded judgments. It stops for human review.
+Open **`runs/first-task/review.html`**. Read the ledger and the signed confirmation. Choose between two anonymous opinions before revealing how a narrow rule rejected valid reasoning and rewarded a lucky conclusion.
+
+**Prefer research?** Run `uv run --locked p2b author demo --case research --out runs/paper` to review a hydrology paper. Does a 20% error reduction at new stations support a claim about unseen basins? [Both exercises and their controlled variants](docs/practice.md)
 
 ## How it works
 
 ![An authoring agent interviews the expert and drafts criteria. The CLI checks evidence and exports separate copies before running and scoring agents.](docs/images/architecture.png)
 
-- The expert confirms the assignment and available evidence. A separate interviewer drafts criteria before seeing the candidate answer. Audit the interview before reveal.
-- Try a plausible mistake and an alternative valid answer. Test for both false acceptance and false rejection.
-- Compare each model together with the harness that runs it. The judge must come from another model vendor. Insufficient evidence yields an inconclusive comparison.
+- Confirm the assignment and review exactly what the solver will receive. Agent traces are optional. A fresh interviewer asks about evidence without seeing the candidate solution.
+- The agent proposes criteria. The CLI checks citations, versions and calibration. Code can recompute numbers. Judgments need reasons. You can leave preferences as feedback.
+- A peer attempts the task before seeing the rubric. Revise missing instructions or overly narrow criteria and reassess. Institutions retain their own admission standards.
 
 ## Author your first task
 
-Start from a commission, a few selected documents or an agent session. A historical trace is optional. Give a terminal-capable authoring agent this prompt.
+Give an agent with terminal access the permitted scope and this request.
 
-> Read `p2b author guide` and help me in English. Explain who asked for the work, who uses it, and which decision matters most. Ask one consequential question at a time. Wait for my confirmation before drafting. Do not send material elsewhere, approve the task or scan other projects without permission.
+> Run `p2b author guide`. I want to start with work I once returned, corrected or paused. Summarize who needs the result and what decision it informs. Ask one question at a time. Wait until I confirm the assignment and inputs. Do not approve, send files or search other projects on my behalf.
 
-In a checkout replace `p2b` with `uv run --locked p2b`. [Authoring Skill](skills/p2b-author/SKILL.md) · [Trace and assignment workflows](docs/authoring.md)
+Use `uv run --locked p2b` in a checkout. [Authoring Skill](skills/p2b-author/SKILL.md) · [Start with an assignment or a trace](docs/authoring.md)
 
 ## Use the finished task
 
-1. **Test your own agent.** Run `p2b harness list` to check local capabilities. Estimate variation with repeated baseline runs (A/A), then alternate configurations (A/B). A shared failure across vendors warrants review of the task. [Setup and execution](docs/harness.md) · [Interpreting results](docs/scoring.md)
-2. **Invite an independent attempt.** Run `p2b pack preflight TASK --json` with the frozen task directory. Give the solver copy first. Provide the reviewer copy separately once the attempt is complete. Institutions retain their acceptance standards. [Trial order and handoff](docs/submission.md)
+1. **Independent review.** Use `p2b pack preflight TASK --json` to check evidence and missing counterexamples. Share only the solver copy for a blind attempt. Use `p2b pilot report` to separate expert effort, intake and retests. [Handoff](docs/submission.md) · [Pilot](docs/pilot.en.md)
+2. **Agent regression.** Repeat one configuration to estimate variation (A/A), then interleave configurations (A/B). Multiple changes support a comparison of complete setups. Use a judge from a different vendor than every model under test. [Setup](docs/harness.md) · [Reports](docs/scoring.md)
 
 ## Supported harnesses
 
@@ -54,11 +58,11 @@ These are adapter capabilities. Live execution requires the relevant CLI, model 
 
 | Operation | Inputs and recipients |
 | --- | --- |
-| Import, slicing, briefs, audits, preflight, reporting and export | The CLI works on selected local files. Your authoring service sees what you share in the conversation. Keep the private review sheet with the author. |
+| Import, slicing, briefs, audits, preflight, pilot records, reporting and export | The CLI works on selected local files. Your authoring service sees what you share in the conversation. Keep the private review sheet with the author. |
 | `snapshot`, `restore`, `harness list` | May query installed CLIs. Snapshots may contain private instructions and configuration. |
 | `author context` | Writes to stdout. Forwarding the result discloses the listed material to the interviewer. Use `--interview` for a blind interview. |
 | `run` | The selected harness receives the prompt, frozen conversation, materials and selected instructions. Tool results enter the conversation. |
-| `verify`, `pack calibrate` | Trusted scripts execute locally. Each judge request includes one criterion, relevant quotations and the answer. `--judge fake` replays local records. |
+| `verify`, `pack calibrate` | Trusted scripts execute locally. Each judge request includes one criterion, the selected claim if any, relevant quotations and the answer. `--judge fake` replays local records. |
 | `author demo`, `demo --offline` | Replay synthetic data locally. The live expense workflow calls the chosen services. |
 
 Use `--plan` to preview context, execution, grading and export. Reports separate deterministic checks from full pass rates when a judge is unavailable. [Snapshots](docs/run.md) · [Verification](docs/verify.md)
@@ -67,8 +71,8 @@ Use `--plan` to preview context, execution, grading and export. Reports separate
 
 ## Evidence and limits
 
-Inspect the [authoring exercise](examples/repair-handoff/README.md), [expense regression](examples/travel-expense/README.md) and [three-vendor trial](docs/release-v0.2.0.md). Authoring time, fidelity to expert judgment and the value of a rollback decision require real cases. [Release record](docs/release-v0.3.1.md)
+Synthetic exercises replay recorded judgments and stop before human approval. Both primary tasks also had independent model attempts. The [acceptance record](docs/release-v0.4.0rc1.md) includes a failed evidence citation on the first research review. Real trials are needed to measure expert time saved and additional accepted families that distinguish target models.
 
 ## Compatibility
 
-Older tasks and runs remain readable. Deprecated aliases still print migration hints. New reveals require an interview audit. [Changelog](CHANGELOG.md)
+Earlier tasks and runs remain readable. Use `p2b author demo --case repair` for the previous handoff and see the [expense regression](examples/travel-expense/README.md). Legacy zero weights retain their original behavior. [Changelog](CHANGELOG.md)

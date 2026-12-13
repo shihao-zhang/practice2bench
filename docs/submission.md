@@ -18,7 +18,7 @@ Replace uppercase placeholders with local values. The last two commands use the 
 
 ## Check the professional judgment
 
-Use `p2b author guide --schema rationale`. With the expert's agreement, save `p2b/rationale.json` alongside the criteria. Explain the decision, a plausible error, its consequence, another acceptable action and the one fact whose change would reverse the decision. This is visible to reviewers. Keep private notes elsewhere. Missing rationale is reported as a warning. See the [synthetic example](../examples/repair-handoff/rationale.json).
+Use `p2b author guide --schema rationale`. With the expert's agreement, save `p2b/rationale.json` alongside the criteria. Explain the decision, a plausible error, its consequence, another acceptable action and the one fact whose change would reverse the decision. This is visible to reviewers. Keep private notes elsewhere. Missing rationale is reported as a warning. See the [professional exercises](practice.md) and the [standalone rationale example](../examples/repair-handoff/rationale.json).
 
 Review the trusted Python checks and their imports. Run `pack validate` and `pack calibrate --plan` before performing calibration. Select the same judge for plan and execution. Use `--judge fake` solely for recorded examples. See [grading](verify.md) and [authoring](authoring.md) for sample origins and the independent-alternative policy.
 
@@ -34,16 +34,16 @@ Preflight reads frozen evidence. It runs no checks or models. Its optional Chine
 The reviewer's first pass should use the solver copy only. Then share the separate reviewer draft by replacing `solver` with `reviewer` and choosing a fresh output path in the trial commands. The reviewer can check the sources, reference, counterexample and accepted alternatives by hand. Both drafts are marked `draft`.
 
 ~~~sh
-p2b pack review TASK --decision return --criterion status --digest REVIEW_DIGEST --note "A correct row order was rejected."
+p2b pack review TASK --decision return --criterion reasoning --digest REVIEW_DIGEST --note "The rationale rule rewards a matching sentence even when the evidence is wrong."
 p2b pack validate TASK
 p2b pack calibrate TASK --judge fake --plan
 p2b pack calibrate TASK --judge fake
 p2b pack preflight TASK --json
-p2b pack review TASK --decision revise --digest UPDATED_DIGEST --note "Removed the row order restriction and reran the samples."
+p2b pack review TASK --decision revise --digest UPDATED_DIGEST --note "Checked reasoning against the claim, then replayed both valid methods and both errors."
 p2b pack preflight TASK --json
 ~~~
 
-The example uses a recorded fixture with a trusted check. Between the return and validation, correct the rubric or check and increment the appropriate criterion version. For changes after reveal, record whether the requirement could have been inferred from the starting materials. Editing a confirmed instruction, material or delivery contract requires a new brief. Keep the original package for comparison. With live judge calls, preview and authorize each disclosure. The author demo isolates its disposable check registry, so subsequent calibration in a separate process requires inspecting the example check and granting `--trust-checks` for that invocation.
+The commands illustrate the review loop for a task you are authoring with a trusted check and matching recordings. The finished offline exercise already contains a return and a revision. Its original draft and sample outcomes are documented in [the walkthrough](practice.md). Between the return and validation, correct the rubric or check and increment the appropriate criterion version. For changes after reveal, record whether the requirement could have been inferred from the starting materials. Editing a confirmed instruction, material or delivery contract requires a new brief. Keep the original package for comparison. With live judge calls, preview and authorize each disclosure. The author demo isolates its disposable check registry, so subsequent calibration in a separate process requires inspecting the example check and granting `--trust-checks` for that invocation.
 
 Use the latest preflight **digest**, which includes earlier decisions, for each review command. A return requires an explicit response. Once the human reviewer approves that exact copy, record their decision with `p2b pack review TASK --decision approve --digest LATEST_DIGEST --note "REVIEWER_WORDS"`. The CLI records a decision and a checksum, without authenticating the human or adjudicating a dispute. Editing evidence invalidates an existing approval. The unrelated `p2b task review --resolve` resolves a regression-report flag.
 
