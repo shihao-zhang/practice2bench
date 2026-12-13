@@ -47,7 +47,7 @@ def cli(*args):
 @pytest.fixture(scope="module")
 def example(tmp_path_factory):
     out = tmp_path_factory.mktemp("replay") / "work with spaces"
-    receipt = cli("author", "demo", "--out", out)
+    receipt = cli("author", "demo", "--case", "repair", "--out", out)
     assert (
         receipt["synthetic"] and not receipt["approved"] and not receipt["live_calls"]
     )
@@ -351,4 +351,4 @@ def test_fixture_integrity_before_execution(monkeypatch, tmp_path):
     (root / "checks/status.py").write_text("raise AssertionError('must never run')")
     monkeypatch.setattr(author_demo, "resource", lambda p: root)
     with pytest.raises(ValueError, match="differs"):
-        cli("author", "demo", "--out", tmp_path / "new")
+        cli("author", "demo", "--case", "repair", "--out", tmp_path / "new")

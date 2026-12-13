@@ -40,6 +40,19 @@ code{font:14px/1.55 Consolas,monospace;overflow-wrap:anywhere}
 .roll{overflow-x:auto}
 .fold>summary{background:var(--teal);color:#fff;padding:14px 20px;font-size:17px}
 .fold[open]>summary{background:var(--tint);color:var(--teal)}
+.claim{font-size:clamp(18px,2vw,23px);font-weight:600;line-height:1.6;margin:10px 0}
+.brief>details>summary{font-size:14px;padding:4px 0}
+.practice{margin:0 0 14px;border:1px solid var(--line);padding:3px 18px}
+.practice summary{font-size:17px}
+.practice .grid>div{border-top:2px solid var(--line);padding-top:12px}
+.practice fieldset{margin:0 0 16px;padding:0;border:0;min-width:0}
+.practice legend{padding:0;font-size:17px;font-weight:650}
+.practice label{display:inline-flex;align-items:center;gap:8px;cursor:pointer;border:1px solid var(--line);padding:6px 13px;margin:10px 9px 3px 0}
+.practice label:has(:checked){background:var(--tint);border-color:var(--teal)}
+.practice input{margin:0;accent-color:var(--teal)}
+.practice .response{display:none;background:var(--tint);padding:10px 16px 2px}
+.practice fieldset:has(input:checked) .response{display:block}
+@media print{.practice label,.practice legend,.practice .meta{display:none}.practice .response{display:block}}
 .start{margin-top:18px}
 .start blockquote{user-select:all;padding:13px 18px;background:var(--tint)}
 summary{cursor:pointer;padding:9px 0 10px}

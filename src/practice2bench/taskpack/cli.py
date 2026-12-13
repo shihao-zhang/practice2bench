@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 from typing import Any
 
+from practice2bench.author_demo import CASES, demo
 from practice2bench.resources import resource
 
 from .author import author_context, reveal
@@ -19,6 +20,8 @@ from .work import author_status, confirm_work, prepare_work
 
 
 def _guide(args: argparse.Namespace) -> dict[str, Any] | str:
+    if args.case and not args.example:
+        raise ValueError("Use --case with --example")
     if args.schema:
         from .models import WorkBrief, criteria_schema
         from .submission import Rationale
@@ -32,7 +35,7 @@ def _guide(args: argparse.Namespace) -> dict[str, Any] | str:
             else criteria_schema.json_schema()
         )
     name = (
-        "examples/repair-handoff/brief.yaml"
+        f"examples/{CASES[args.case or 'diligence']}/brief.yaml"
         if args.example
         else "skills/p2b-author/SKILL.md"
     )
@@ -60,14 +63,12 @@ def _status(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _demo(args: argparse.Namespace) -> dict[str, Any] | str:
-    from practice2bench.author_demo import demo
-
-    result = demo(args.out)
+    result = demo(args.out, case=args.case, variant=args.variant)
     if args.json:
         return result
     return (
         "合成演练已完成 · 等待人工复核\n"
-        "修订后，参考解、不同排序和独立试答均通过，错误答卷仍被拒绝。\n"
+        "先独立判断，再展开复核记录，看看哪份答案被误拒、哪条理由站不住脚。\n"
         f"请打开本机审题页 {result['html']}\n"
         "仅离线重放，未调用模型、批准或提交题目。"
     )
@@ -297,9 +298,23 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
         type=Path,
         help="New local directory, defaults to a fresh run under runs/",
     )
+    demo.add_argument(
+        "--case",
+        choices=tuple(CASES),
+        default="diligence",
+        help="Commercial diligence (default), research review or legacy repair",
+    )
+    demo.add_argument(
+        "--variant",
+        action="store_true",
+        help="Change just the contract evidence or the research claim",
+    )
     demo.set_defaults(handler=_demo)
     guide = actions.add_parser(
         "guide", help="Print the authoring Skill, a synthetic brief or a JSON schema"
+    )
+    guide.add_argument(
+        "--case", choices=tuple(CASES), help="Choose the brief shown by --example"
     )
     guide_mode = guide.add_mutually_exclusive_group()
     guide_mode.add_argument(
