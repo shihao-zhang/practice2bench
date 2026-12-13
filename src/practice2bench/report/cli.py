@@ -38,9 +38,14 @@ def handle(args: argparse.Namespace) -> dict[str, Any] | str:
     return result if args.format == "json" or args.json else render(result, args.format)
 
 
-def _record_line(name: str, counts: dict[str, int]) -> str:
+def _record_line(name: str, counts: dict[str, int], rates: dict[str, Any]) -> str:
+    prefix = (
+        "完整通过率不可用"
+        if not rates["full"]["available"]
+        else f"passed {rates['full']['rate']} eligible"
+    )
     return (
-        f"{name} — passed {counts['passed']}/{counts['eligible']} eligible, "
+        f"{name} — {prefix}, "
         f"{counts['runs']} runs, {counts['valid_fail']} valid failures, "
         f"{counts['timeout']} timeout, {counts['infra_error']} infrastructure error, "
         f"{counts['undecidable']} undecidable"
@@ -63,16 +68,32 @@ def render(result: dict[str, Any], fmt: str) -> str:
         sections.append(("h2", task["id"]))
         sections.extend(diagnostic_lines(task))
         for cfg, counts in task["combinations"].items():
-            sections.append(("item", _record_line(cfg, counts)))
+            rates = task["score_views"][cfg]
+            sections.append(("item", _record_line(cfg, counts, rates)))
+            if rates["full"]["reason"] == "incomplete_judging":
+                sections.append(
+                    (
+                        "p",
+                        "判断式评分不完整。保留已确认的失败和原始计数，暂不展示完整通过率。",
+                    )
+                )
+            if rate := rates["deterministic"]["rate"]:
+                sections.append(
+                    ("p", f"仅确定性判据 · {rate} 通过。该视图不替代完整判分。")
+                )
         if aa := task["aa"]:
             early, late = aa["early"], aa["late"]
             sections.append(("h3", "A/A observations"))
             sections.append(
                 (
                     "p",
-                    f"{aa['config']} — early {early['passed']}/{early['eligible']}, "
-                    f"late {late['passed']}/{late['eligible']}, observed spread "
-                    + (aa["observed_spread"] or "unavailable"),
+                    (
+                        f"{aa['config']} — early {early['passed']}/{early['eligible']}, "
+                        f"late {late['passed']}/{late['eligible']}, observed spread "
+                        + (aa["observed_spread"] or "unavailable")
+                    )
+                    if aa["score_views"]["full"]["available"]
+                    else f"{aa['config']} — 完整基线不可用。",
                 )
             )
             sections.append(("p", "Baseline source — " + aa["source"] + "."))
@@ -83,9 +104,13 @@ def render(result: dict[str, Any], fmt: str) -> str:
                     "p",
                     (
                         f"{ab['config_a']} → {ab['config_b']} — "
-                        f"{ab['a']['passed']}/{ab['a']['eligible']} → "
-                        f"{ab['b']['passed']}/{ab['b']['eligible']}. "
-                        f"{labels[ab['conclusion']]} ({ab['conclusion']})."
+                        + (
+                            f"{ab['a']['passed']}/{ab['a']['eligible']} → "
+                            f"{ab['b']['passed']}/{ab['b']['eligible']}. "
+                            if ab["difference"] is not None
+                            else "完整通过率比较不可用。"
+                        )
+                        + f"{labels[ab['conclusion']]} ({ab['conclusion']})."
                     ),
                 )
             )
@@ -95,6 +120,8 @@ def render(result: dict[str, Any], fmt: str) -> str:
                 "same_effective_configuration": "有效设置相同，差异不足以归因。",
                 "insufficient_samples": "样本不足。A/B 各需 5 次有效运行，A/A 至少 4 次。",
                 "not_significant": "检验不显著。",
+                "incomplete_judging": "本次试验或基线有缺失判分，请补齐后再比较。",
+                "task_defect": "已确认题目缺陷，当前版本不参与比较。",
                 "suspect_task": "该题待专家复核，已移出比较。",
                 "within_aa_spread": "差异未超出 A/A 波动。",
                 "model_not_reported": "实际模型未完整回报，请核对后再比较。",
@@ -117,7 +144,9 @@ def render(result: dict[str, Any], fmt: str) -> str:
                 sections.append(
                     (
                         "p",
-                        f"Reference {ref['config']} — {ref['counts']['passed']}/{ref['counts']['eligible']} eligible, spread {ref['observed_spread'] or 'unavailable'}",
+                        f"Reference {ref['config']} — {ref['counts']['passed']}/{ref['counts']['eligible']} eligible, spread {ref['observed_spread'] or 'unavailable'}"
+                        if ref["score_views"]["full"]["available"]
+                        else f"Reference {ref['config']} — 完整基线不可用。",
                     )
                 )
         sections.append(("h3", "Critical failures"))
@@ -134,6 +163,14 @@ def render(result: dict[str, Any], fmt: str) -> str:
                 title += " · A/A baseline"
             sections.append(("h4", title))
             if info := run.get("combination"):
+                if attempts := info.get("policy_attempts"):
+                    sections.append(
+                        (
+                            "p",
+                            "已拦截工具尝试 · "
+                            + ", ".join(a["tool"] for a in attempts),
+                        )
+                    )
                 if audit := info.get("interview_audit"):
                     sections.append(("p", "访谈审计 · " + audit))
                 sections.append(

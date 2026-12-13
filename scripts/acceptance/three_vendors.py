@@ -129,10 +129,12 @@ def author(out):
         "--out",
         task,
     )
+    shutil.copyfile(source / "instruction.md", task / "instruction.md")
     args = [
         "author",
         "context",
         task,
+        "--interview",
         "--include-materials",
         "--recipient",
         "Qwen via loopback",
@@ -140,23 +142,42 @@ def author(out):
     save(out / "interview-plan.json", cli(*args, "--plan"))
     context = cli(*args)
     assert not context.get("final_candidate") and not context.get("revealed_at")
-    skill = Path("skills/p2b-author/SKILL.md").read_text("utf8")
-    opening = next(
-        l[2:] for l in skill.splitlines() if l.startswith("> 你是盲访谈主持者")
-    )
+    opening = context["interview_prompt"]
     notes = ask(
         out / "session-b",
         {
             "instruction": opening,
             "exercise": (
                 "这是合成演练，同时模拟受访财务专家。请用中文写出三组简短的盲访谈问答，"
-                "找出旧回复里不同的错误。每组必须包括主持人提问、专家根据制度回答，以及一条可检查的判据。"
+                "指出几种容易犯的错误。每组必须包括主持人提问、专家根据制度回答，以及一条可检查的判据。"
                 "请用『问：…… 答：…… 判据：……』，各点列出具体线索与判断依据。"
                 "总计约 240 字，放在 JSON 的 document 中。只交访谈记录，请勿抄录审核表格。"
             ),
             "context": context,
         },
     )
+    if not all(word in notes for word in ("问", "答", "判据")):
+        raise ValueError(
+            "Inspect session B. Expected an interview with a draft rubric."
+        )
+    # Reuse the synthetic expert's reviewed executable rubric. Freeze the
+    # matching topics first and record any additions at reveal.
+    rules = yaml.safe_load((source / "p2b/criteria.yaml").read_bytes())
+    topics = {
+        "total": "总额|汇总|总计|合计|total",
+        "format": "格式|表格|列名|format",
+        "lodging": "住宿|城市上限|lodging",
+        "meal": "餐费|餐补|meal",
+        "invoice": "无票|发票|补票|invoice",
+        "citations": "引用|条款|cite|clause",
+        "group": "分组|按员工|group",
+    }
+    draft = [r for r in rules if re.search(topics[r["id"]], notes, re.IGNORECASE)]
+    if not draft:
+        raise ValueError("No rubric topics matched the blind interview")
+    (task / "p2b/interview.md").write_text(notes, encoding="utf8")
+    save_yaml(task / "p2b/criteria.yaml", draft)
+    shutil.copytree(source / "p2b/checks", task / "p2b/checks", dirs_exist_ok=True)
     audit = cli(
         "author",
         "audit-transcript",
@@ -167,26 +188,6 @@ def author(out):
     )
     assert audit["status"] == "clean" and audit["matched_fragments"] == 0
     save(out / "audit.json", audit)
-    if not all(word in notes for word in ("问", "答", "判据")):
-        raise ValueError(
-            "Inspect session B. Expected an interview with a draft rubric."
-        )
-    # Reuse the synthetic expert's reviewed executable rubric. Freeze the
-    # matching topics first and record any additions at reveal.
-    rules = yaml.safe_load((source / "p2b/criteria.yaml").read_bytes())
-    topics = {
-        "total": "总额|汇总|总计|合计|total",
-        "lodging": "住宿|城市上限|lodging",
-        "meal": "餐费|餐补|meal",
-        "invoice": "无票|发票|补票|invoice",
-        "citations": "引用|条款|cite|clause",
-        "group": "分组|按员工|group",
-    }
-    draft = [r for r in rules if re.search(topics[r["id"]], notes, re.IGNORECASE)]
-    (task / "p2b/interview.md").write_text(notes, encoding="utf8")
-    save_yaml(task / "p2b/criteria.yaml", draft)
-    shutil.copyfile(source / "instruction.md", task / "instruction.md")
-    shutil.copytree(source / "p2b/checks", task / "p2b/checks", dirs_exist_ok=True)
     cli("author", "reveal", task)
     save_yaml(task / "p2b/criteria.yaml", rules)
     meta = task / "p2b/task.yaml"
@@ -201,7 +202,7 @@ def author(out):
         save(origins, value)
     shutil.copyfile(source / "p2b/fake-judge.json", task / "p2b/fake-judge.json")
     result = cli("pack", "validate", task)
-    assert result["scoring_eligible"] and result["criteria_count"] == 6
+    assert result["scoring_eligible"] and result["criteria_count"] == 7
     save(out / "validation.json", result)
     save(out / "calibration.json", cli("pack", "calibrate", task, "--judge", "fake"))
     print(
@@ -265,7 +266,7 @@ def experiment(out, temp):
     (out / "report.md").write_bytes(md)
     assert report["tasks"][0]["ab"]["conclusion"] == "inconclusive"
     coverage = report["tasks"][0]["boundary_coverage"][0]
-    assert len(coverage["criteria"]) == 6
+    assert len(coverage["criteria"]) == 7
     info = []
     for i, attempt in enumerate(result["runs"]):
         model = MODELS[i % 2]
@@ -289,7 +290,7 @@ def experiment(out, temp):
         )
         assert meta["actual_model"].removeprefix("local/") == model["model"]
         assert verdict["outcome"] in ("pass", "valid_fail", "undecidable")
-        assert len(verdict["criteria"]) == 6 and not verdict["errors"]
+        assert len(verdict["criteria"]) == 7 and not verdict["errors"]
         assert len(verdict["data_flow_plan"]["requests"]) == 2
         assert verdict["data_flow_plan"]["service"].removesuffix("/v1") == endpoint(
             judge

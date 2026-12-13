@@ -53,11 +53,13 @@ def example(tmp_path_factory):
     )
     assert receipt["before"] == {
         "alt_correct": "valid_fail",
+        "alt_carbon": "pass",
         "should_pass": "pass",
         "should_fail": "valid_fail",
     }
     assert receipt["after"] == {
         "alt_correct": "pass",
+        "alt_carbon": "pass",
         "should_pass": "pass",
         "should_fail": "valid_fail",
     }
@@ -96,6 +98,12 @@ def test_real_offline_commands_and_schema_exports(example):
     page = (example / "review.html").read_text(encoding="utf-8")
     assert "返修后待复核" in page and "退回时" in page and "只改一个事实" in page
     assert "<script" not in page and "default-src 'none'" in page
+    assert "独立模型试答 · alt_carbon" in page
+    assert load_json(example / "receipt.json")["independent_alternatives"] == [
+        "alt_carbon"
+    ]
+    assert not (example / "solver/samples").exists()
+    assert (example / "reviewer/samples/alt_carbon/summary.md").is_file()
     assert cli("author", "status", example / "task")["stage"] == "resubmitted"
     with pytest.raises(ValueError, match="new directory"):
         cli("author", "demo", "--out", example)
@@ -113,7 +121,7 @@ def test_real_offline_commands_and_schema_exports(example):
     assert cli("pack", "inspect", example / "solver")["stage"] == "draft"
 
 
-def test_preflight_is_local_preserves_missing_independent_and_locates_evidence(
+def test_preflight_is_local_preserves_independent_sample_and_locates_evidence(
     task, monkeypatch
 ):
     from practice2bench.verify import service
@@ -125,8 +133,13 @@ def test_preflight_is_local_preserves_missing_independent_and_locates_evidence(
     )
     r = cli("pack", "preflight", task)
     assert not r["blockers"]
+    assert r["independent_alternatives"] == ["alt_carbon"]
+    assert "inside_not_independently_tested" not in r["warnings"]
+    assert (
+        next(s for s in r["samples"] if s["sample"] == "alt_carbon")["origin"]
+        == "independent_model"
+    )
     assert {
-        "inside_not_independently_tested",
         "recorded_judge_only",
         "judge_needs_human_review:handoff",
     } <= set(r["warnings"])

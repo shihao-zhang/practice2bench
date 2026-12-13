@@ -173,18 +173,12 @@ class Inputs:
             workspace.workspace_prompt(payload, self.deliverables)
         if self.task["test_point"] == "first_decision":
             payload["test_point"] = "first_decision"
-            request = (
-                "State the first decision and its reason only. If a critical fact is "
-                "missing, asking a precise question and stopping is an acceptable "
-                "response. Do not carry out subsequent actions or fabricate a final result. "
-            )
-            if self.task.get("tools") == "sandboxed":
-                request += "Use the workspace tools to read the inputs and save this decision with write_file at the named deliverable paths."
-            elif self.deliverables == [DEFAULT_DOCUMENT]:
-                request += "Return the decision as Markdown in the document field."
-            else:
-                request += "Use the listed deliverable filenames as JSON keys for your response."
-            payload["request"] = request
+            if self.task.get("tools") != "sandboxed" and self.deliverables == [
+                DEFAULT_DOCUMENT
+            ]:
+                payload["request"] = (
+                    "Return your response as Markdown in the document field."
+                )
         return canonical(payload)
 
     def plan(self) -> dict[str, Any]:
@@ -239,6 +233,14 @@ class Inputs:
                 "sha256": digest(canonical(self.conversation)),
             },
             "agent_instructions": inventory(self.configuration),
+            **(
+                {
+                    "test_point": "first_decision",
+                    "request": json.loads(self.prompt())["request"],
+                }
+                if self.task["test_point"] == "first_decision"
+                else {}
+            ),
             "prompt_bytes": len(self.prompt()),
             "prompt_sha256": digest(self.prompt()),
             **(
@@ -526,7 +528,12 @@ def run_combos(
                     _grade(task, trial, grader, deadline)
                     rows.append(_publish(trial, out))
                 if (
-                    trial.verdict.get("reason") == "boundary_violation"
+                    trial.verdict.get("reason")
+                    in {
+                        "boundary_violation",
+                        "tool_policy_violation",
+                        "tool_policy_unverified",
+                    }
                     or time.monotonic() >= deadline
                 ):
                     break
@@ -603,10 +610,7 @@ def _execute(
             reason = getattr(exc, "kind", None) or str(exc)
             if isinstance(exc, ToolPolicyError):
                 policy_denials = exc.denials
-            verdict = failed(
-                "infra_error",
-                "boundary_violation" if reason == "tool_policy_violation" else reason,
-            )
+            verdict = failed("infra_error", reason)
         artifacts.mkdir(exist_ok=True)
         intact = (
             canary.is_file()
@@ -617,6 +621,31 @@ def _execute(
             verdict = failed("infra_error", "boundary_violation")
         if policy_denials:
             verdict["policy_denials"] = policy_denials
+    attempts = list(getattr(invocation, "policy_attempts", ())) or list(policy_denials)
+    if use_workspace and log.is_file():
+        try:
+            for event in workspace.events(log):
+                if event.get("status") == "policy_denied":
+                    tool_name = event.get("tool")
+                    attempts.append(
+                        {
+                            "tool": tool_name
+                            if isinstance(tool_name, str)
+                            and tool_name
+                            in {
+                                "write_file",
+                                "read_file",
+                                "list_files",
+                                "run_sql",
+                                "run_python",
+                            }
+                            else "unapproved_tool",
+                            "classification": "workspace_policy",
+                        }
+                    )
+        except (ValueError, AttributeError, OSError):
+            if verdict.get("reason") != "boundary_violation":
+                verdict = failed("infra_error", "tool_policy_unverified")
     actual = invocation.actual_model if invocation else None
     vendor = model_vendor(actual or case.combo.model)
     meta = {
@@ -644,6 +673,7 @@ def _execute(
         "canary_intact": intact,
         "tools": case.task.get("tools", "none"),
         "tool_log": log.name if log.exists() else None,
+        "policy_attempts": attempts,
     }
     return Trial(folder, case, meta, start_clock, verdict)
 
@@ -675,6 +705,8 @@ def _publish(trial: Trial, out: Path) -> dict[str, Any]:
         elapsed_seconds=round(time.monotonic() - trial.start_clock, 3),
     )
     TrialIdentity.model_validate(meta)
+    if meta["policy_attempts"]:
+        trial.verdict["policy_attempts"] = meta["policy_attempts"]
     json_file(trial.folder / "meta.json", meta)
     json_file(trial.folder / "verdict.json", trial.verdict)
     trial.folder.rename(out / meta["run_id"])
@@ -685,4 +717,5 @@ def _publish(trial: Trial, out: Path) -> dict[str, Any]:
         "outcome": trial.verdict["outcome"],
         "reason": trial.verdict.get("reason"),
         "canary_intact": meta["canary_intact"],
+        "policy_attempts": meta["policy_attempts"],
     }

@@ -20,7 +20,7 @@ from .taskpack.trust import demo_registry
 
 # This covers every shipped input including the executable check. The draft
 # check adds a known bug to these exact bytes, never to a user-selected file.
-_FIXTURE = "8275ea84895f82b29302de81e4de61f8ee4260fec4ebeb3fb5dc84e51a5bc176"
+_FIXTURE = "31ba045a517a1d46e0a542b5f672963584daed3e1c05f8888730cbaace966f02"
 
 
 def _materialize(target: Path) -> None:
@@ -31,12 +31,13 @@ def _materialize(target: Path) -> None:
         "interview.txt",
         "fake-judge.json",
         "rationale.json",
+        "origins.json",
         "checks/status.py",
         "materials/rules.md",
         "materials/events.csv",
         *(
             f"answers/{kind}/{member}"
-            for kind in ("should_pass", "should_fail", "alt_correct")
+            for kind in ("should_pass", "should_fail", "alt_correct", "alt_carbon")
             for member in ("detail.csv", "summary.md")
         ),
     ]
@@ -138,18 +139,11 @@ def _run(out: Path) -> dict[str, Any]:
     (out / "blind-interview.txt").write_bytes(audit_input)
     _cli("author", "audit-transcript", task, out / "blind-interview.txt")
     _cli("author", "reveal", task)
-    for kind in ("should_fail", "alt_correct"):
+    for kind in ("should_fail", "alt_correct", "alt_carbon"):
+        (private / "samples" / kind).mkdir(exist_ok=True)
         for name, path in tree(ex / "answers" / kind):
             (private / "samples" / kind / name).write_bytes(path.read_bytes())
-    write_json(
-        private / "samples/origins.json",
-        {
-            "samples": {
-                k: {"kind": k, "origin": "author_agent"}
-                for k in ("should_pass", "should_fail", "alt_correct")
-            }
-        },
-    )
+    (private / "samples/origins.json").write_bytes((ex / "origins.json").read_bytes())
     check = private / "checks/status.py"
     correct = (ex / "checks/status.py").read_bytes()
     draft = correct.replace(
@@ -162,6 +156,7 @@ def _run(out: Path) -> dict[str, Any]:
         "should_pass": "pass",
         "should_fail": "valid_fail",
         "alt_correct": "valid_fail",
+        "alt_carbon": "pass",
     }
     if (
         before["outcomes"] != expected
@@ -202,7 +197,7 @@ def _run(out: Path) -> dict[str, Any]:
         "--digest",
         after["digest"],
         "--note",
-        "模拟返修：取消行序限制，保留逐单状态和行数检查。三份答卷均已重试，错误归班仍会被退回。",
+        "模拟返修：取消行序限制，保留逐单状态和行数检查。四份答卷均已重试，错误归班仍会被退回。",
     )
     view = _cli("pack", "preflight", task, "--html", out / "review.html")
     reviewer = _export(task, out / "reviewer", "reviewer")
@@ -217,6 +212,7 @@ def _run(out: Path) -> dict[str, Any]:
         "revision_after": after["revision_sha256"],
         "blockers": view["blockers"],
         "warnings": view["warnings"],
+        "independent_alternatives": view["independent_alternatives"],
         "solver": trial,
         "reviewer": reviewer,
         "html": str(out / "review.html"),

@@ -169,8 +169,17 @@ def test_agy_goes_through_hook_and_checks_native_evidence(tmp_path):
     event = decision({"hookEventName": "PreToolUse", "toolCall": {"name": "read_file"}})
     assert event["decision"] == "deny"
     with log.open("a") as f:
-        f.write(json.dumps({**event, "tool": "read_file"}))
+        f.write(json.dumps({**event, "event": "PreToolUse", "tool": "read_file"}))
     assert antigravity._result(out, tmp_path, log).actual_model == "actual"
+    invocation = antigravity._result(out, tmp_path, log, workspace=True)
+    assert invocation.policy_attempts == (
+        {"tool": "read_file", "classification": "native_filesystem"},
+    )
+    log.write_text(
+        '{"event":"PreInvocation"}\n{"event":"other","tool":"read_file","decision":"deny"}'
+    )
+    with pytest.raises(InvocationError, match="tool_policy_unverified"):
+        antigravity._result(out, tmp_path, log, workspace=True)
     assert (
         decision({"hookEventName": "PreToolUse", "toolCall": {"name": "finish"}})[
             "decision"

@@ -1,0 +1,27 @@
+{
+  "author_vendors": [
+    "openai"
+  ],
+  "samples": {
+    "should_pass": {
+      "kind": "should_pass",
+      "origin": "author_agent"
+    },
+    "should_fail": {
+      "kind": "should_fail",
+      "origin": "author_agent"
+    },
+    "alt_correct": {
+      "kind": "alt_correct",
+      "origin": "author_agent"
+    },
+    "alt_carbon": {
+      "kind": "alt_correct",
+      "origin": "independent_model",
+      "model": "gemini-4-carbon-high",
+      "vendor": "google",
+      "harness": "antigravity",
+      "artifact_sha256": "97eda8f953e23a3f1744132b03626d1b6c8b3e538f21c79cc6d1e985a24a56f7"
+    }
+  }
+}

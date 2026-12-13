@@ -90,7 +90,7 @@ def _gate(profile: Path, mcp: dict[str, Any] | None = None) -> Path:
     return gate.with_suffix(".jsonl")
 
 
-def _check_denials(events: list[dict[str, Any]]) -> None:
+def _denied_tools(events: list[dict[str, Any]]) -> list[dict[str, str]]:
     denials = []
     for event in events:
         if event.get("decision") != "deny":
@@ -124,11 +124,17 @@ def _check_denials(events: list[dict[str, Any]]) -> None:
         elif name.startswith(("browser_", "web_")):
             category = "native_browser_or_network"
         denials.append({"tool": name, "classification": category})
+    return denials
+
+
+def _check_denials(events: list[dict[str, Any]]) -> None:
+    """A rejected call does not supply a missing or invalid delivery."""
+    denials = _denied_tools(events)
     if denials:
         kind = (
             "internal_tool_denied"
             if all(d["classification"] == "internal_response" for d in denials)
-            else "tool_policy_violation"
+            else "policy_denied_no_delivery"
         )
         raise ToolPolicyError(kind, denials)
 
@@ -167,8 +173,14 @@ def _result(
     ):
         raise InvocationError("tool_policy_unverified")
     models = []
-    if workspace:
-        _check_denials(events)
+    denials = _denied_tools(events)
+    if any(
+        e.get("decision") in ("deny", "auto_approve") and e.get("event") != "PreToolUse"
+        for e in events
+    ):
+        raise InvocationError("tool_policy_unverified")
+    if any(d["classification"] == "internal_response" for d in denials):
+        raise ToolPolicyError("internal_tool_denied", denials)
     checked_tools = [
         e.get("tool")
         for e in events
@@ -186,7 +198,10 @@ def _result(
                     raise InvocationError("tool_policy_unverified")
                 checked_tools.remove(name)
     return Invocation(
-        output_text(answer.get("response")), only_model(models), answer.get("usage")
+        output_text(answer.get("response")),
+        only_model(models),
+        answer.get("usage"),
+        tuple(denials),
     )
 
 
@@ -308,8 +323,8 @@ class Antigravity(DocumentCLI):
                 return _result(raw, profile, gate, workspace=mcp is not None)
             except ToolPolicyError:
                 raise
-            except (InvocationError, TimeoutError):
-                if mcp and gate.is_file():
+            except InvocationError as exc:
+                if mcp and gate.is_file() and exc.kind == "invalid_agent_response":
                     _check_denials([object_field(x) for x in rows(gate.read_bytes())])
                 raise
 

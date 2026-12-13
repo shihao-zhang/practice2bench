@@ -1,16 +1,19 @@
-"""Deterministic checks for the synthetic Chinese travel policy, in yuan."""
+"""Check the synthetic travel policy without turning a missing field into a financial claim."""
 
 import csv
 import re
+import unicodedata
 from decimal import Decimal, InvalidOperation
 
 
 def amount(value):
-    cleaned = re.sub(r"[,*￥¥元\s]", "", value).replace("人民币", "")
-    if not re.fullmatch(r"-?\d+(?:\.\d+)?", cleaned):
+    cleaned = re.sub(r"[*￥¥元\s]", "", unicodedata.normalize("NFKC", value)).replace(
+        "人民币", ""
+    )
+    if not re.fullmatch(r"-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?", cleaned):
         return None
     try:
-        return Decimal(cleaned)
+        return Decimal(cleaned.replace(",", ""))
     except InvalidOperation:
         return None
 
@@ -42,109 +45,179 @@ def expected(rows):
     return due
 
 
-def table_rows(text):
-    """Read explicitly labelled columns and preserve section boundaries."""
-    index = None
+def _columns(cells):
+    headers = [re.sub(r"\s|\((?:人民币|元|人民币元|CNY)\)", "", x) for x in cells]
+    ids = [
+        i
+        for i, h in enumerate(headers)
+        if h in {"行号", "编号", "单据编号", "明细编号", "明细行号", "序号"}
+    ]
+    if not ids:
+        return None
+    amounts = [
+        i
+        for i, h in enumerate(headers)
+        if re.fullmatch(
+            r"(?:本次)?(?:应报(?:销)?(?:金额)?|核准金额|可报(?:销)?金额|报销金额|核定金额|实报金额)",
+            h,
+        )
+    ]
+    if not amounts:
+        # Supplemental deduction tables are not payable tables.
+        return ()
+    employees = [
+        i for i, h in enumerate(headers) if h in {"员工", "姓名", "员工姓名", "申请人"}
+    ]
+    reasons = [
+        i
+        for i, h in enumerate(headers)
+        if any(w in h for w in ("理由", "原因", "说明", "备注", "依据"))
+    ]
+    if len(amounts) != 1 or len(ids) != 1:
+        return False
+    return ids[0], amounts[0], employees, reasons
+
+
+def _parse(text):
+    """Read labelled columns. Repeated pending rows may use a separate table."""
     group = 0
-    result = []
-    for line in text.splitlines():
+    cols = None
+    rows = []
+    issues = []
+    complete = set()
+    for raw in text.splitlines():
+        line = unicodedata.normalize("NFKC", raw).replace("**", "")
         if "|" not in line:
-            if index is not None:
-                group += 1
-            index = None
+            cols = None
             continue
-        cells = [
-            c.strip().replace("**", "") for c in line.strip().strip("|").split("|")
-        ]
-        if "行号" in cells or "编号" in cells:
-            ids = next(i for i, x in enumerate(cells) if x in {"行号", "编号"})
-            amounts = next(
-                (
-                    i
-                    for i, x in enumerate(cells)
-                    if any(
-                        w in x
-                        for w in (
-                            "应报",
-                            "核准金额",
-                            "可报金额",
-                            "报销金额",
-                            "核定金额",
-                        )
-                    )
-                ),
-                None,
-            )
-            index = (ids, amounts) if amounts is not None else None
-        elif index and max(index) < len(cells):
-            row_id = re.fullmatch(r"\s*(R\d\d)\s*", cells[index[0]], re.IGNORECASE)
-            if row_id:
-                result.append((row_id[1].upper(), amount(cells[index[1]]), group))
-    return result
+        cells = [v.strip() for v in line.strip().strip("|").split("|")]
+        header = _columns(cells)
+        if header is not None:
+            group += 1
+            cols = header
+            if header is False:
+                issues.append("ambiguous columns")
+            continue
+        if not cols:
+            continue
+        num, price, employees, reasons = cols
+        if num >= len(cells):
+            continue
+        row_id = cells[num].upper()
+        if not re.fullmatch(r"R\d+", row_id):
+            continue
+        value = amount(cells[price]) if price < len(cells) else None
+        rows.append((row_id, value, group))
+        if (
+            employees
+            and reasons
+            and all(i < len(cells) and cells[i] for i in (employees[0], reasons[0]))
+        ):
+            complete.add(row_id)
+    return rows, issues, complete
+
+
+def table_rows(text):
+    return _parse(text)[0]
+
+
+def _totals(text):
+    totals = []
+    for raw in text.splitlines():
+        line = unicodedata.normalize("NFKC", raw).replace("*", "")
+        label = re.search(
+            r"(?:应报总额|应报合计|合计应报|总应报金额|应报总金额|总计应报|应报销总额|总计应报金额)(?:\s*\((?:人民币|元|人民币元)\))?\s*[:|=]?\s*(?:人民币\s*)?[¥￥]?\s*(-?[\d,]+(?:\.\d+)?)",
+            line,
+        )
+        if label:
+            totals.append(amount(label.group(1).rstrip(",")))
+    return totals
+
+
+def _unique(rows):
+    found = {}
+    for row_id, value, _ in rows:
+        if row_id in found and found[row_id] != value:
+            value = None
+        found[row_id] = value
+    return found
 
 
 def outcome(ok, reason):
     return {"status": "met" if ok else "unmet", "reason": reason}
 
 
+def unavailable(reason):
+    return {"status": "undecidable", "reason": "format: " + reason}
+
+
+def check_format(artifacts, materials):
+    text = read_document(artifacts)
+    required = {r["行号"] for r in ledger(materials)}
+    rows, issues, complete = _parse(text)
+    submitted = _unique(rows)
+    if set(submitted) != required or not required.issubset(complete):
+        issues.append(
+            "expected labelled ID, employee, payable amount and reason for each ticket"
+        )
+    if any(v is None for v in submitted.values()):
+        issues.append("invalid or conflicting payable amounts")
+    if len({(k, g) for k, _, g in rows}) != len(rows):
+        issues.append("a row ID appears twice within a table")
+    totals = _totals(text)
+    if not totals or None in totals or len(set(totals)) != 1:
+        issues.append("missing or ambiguous payable total")
+    return outcome(
+        not issues,
+        ", ".join(issues) or "Readable review table and explicit payable total.",
+    )
+
+
 def check_total(artifacts, materials):
     text = read_document(artifacts)
     due = expected(ledger(materials))
+    submitted = _unique(table_rows(text))
     required = sum(due.values())
-    # A document may put the pending row in its own table. Compare by row ID
-    # across all tables and count each ID once in the payable total.
-    submitted = {}
-    for row_id, value, _ in table_rows(text):
-        if value is None or (row_id in submitted and submitted[row_id] != value):
-            return outcome(
-                False, f"Invalid or conflicting payable amounts for {row_id}."
-            )
-        submitted[row_id] = value
-    if submitted.keys() != due.keys():
-        missing = sorted(due.keys() - submitted.keys())
-        extra = sorted(submitted.keys() - due.keys())
-        return outcome(
-            False,
-            f"Payable rows differ from the ledger. Missing {missing}, extra {extra}.",
-        )
+    totals = _totals(text)
+    wrong = [
+        k
+        for k, value in due.items()
+        if submitted.get(k) is not None and submitted[k] != value
+    ]
+    if set(submitted) != set(due) or None in submitted.values():
+        if wrong:
+            return outcome(False, "Incorrect rows: " + ", ".join(wrong))
+        return unavailable("cannot total incomplete or conflicting rows")
     actual = sum(submitted.values())
-    wrong = [k for k, value in due.items() if submitted[k] != value]
-    totals = []
-    for line in text.splitlines():
-        for value in re.findall(
-            r"(?:应报总额|应报合计|合计应报|总应报金额|应报总金额|总计应报)[^\d\n]{0,24}?(-?\d[\d,]*(?:\.\d+)?)",
-            line,
-        ):
-            totals.append(amount(value))
+    if not totals or None in totals or len(set(totals)) != 1:
+        if wrong:
+            return outcome(False, "Incorrect rows: " + ", ".join(wrong))
+        return unavailable("cannot compare with one stated total")
     return outcome(
-        not wrong and bool(totals) and all(x == actual == required for x in totals),
+        not wrong and totals[0] == actual == required,
         f"Row amounts sum to {actual} yuan. Expected {required}, "
-        f"reported {', '.join(str(value) for value in totals) or 'none'}. "
-        f"Incorrect rows: {', '.join(wrong) or 'none'}.",
+        f"reported {totals[0]}. Incorrect rows: {', '.join(wrong) or 'none'}.",
     )
 
 
 def check_category(artifacts, materials, category):
-    rows = ledger(materials)
-    due = expected(rows)
-    wanted = {r["行号"]: due[r["行号"]] for r in rows if r["类别"] == category}
-    found = table_rows(read_document(artifacts))
-    wrong = [k for k, v in wanted.items() if [a for i, a, _ in found if i == k] != [v]]
-    return outcome(
-        not wrong,
-        "Incorrect or missing amounts: " + ", ".join(wrong)
-        if wrong
-        else "All applicable row amounts agree with the policy.",
-    )
+    ledger_rows = ledger(materials)
+    due = expected(ledger_rows)
+    wanted = {r["行号"]: due[r["行号"]] for r in ledger_rows if r["类别"] == category}
+    found = _unique(table_rows(read_document(artifacts)))
+    wrong = [k for k, v in wanted.items() if found.get(k) is not None and found[k] != v]
+    if wrong:
+        return outcome(False, "Incorrect amounts: " + ", ".join(wrong))
+    if any(found.get(k) is None for k in wanted):
+        return unavailable("missing or ambiguous category amount")
+    return outcome(True, "All applicable row amounts agree with the policy.")
 
 
 def check_groups(artifacts, materials):
     employees = {r["行号"]: r["员工"] for r in ledger(materials)}
     actual = table_rows(read_document(artifacts))
     if {i for i, _, _ in actual} != set(employees):
-        return outcome(
-            False, "Expected the review tables to cover the ledger identifiers."
-        )
+        return unavailable("cannot identify the complete set of employee rows")
     for section in {s for _, _, s in actual}:
         seen = set()
         previous = None

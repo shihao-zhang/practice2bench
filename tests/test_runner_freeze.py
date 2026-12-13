@@ -28,6 +28,7 @@ def test_revalidation_mid_batch_keeps_original_verifier_and_plan(setup, tmp_path
     task, config = setup
     output = tmp_path / "runs"
     initial = validate_pack(task, persist=False)
+    initial_version = next(c.version for c in read_criteria(task) if c.id == "total")
     document = (task / "p2b/samples/should_pass/review.md").read_text("utf-8")
     plan = service.run_batch(
         task, config, output, 2, 20, 60, plan_only=True, fake_judge=True
@@ -81,7 +82,9 @@ def test_revalidation_mid_batch_keeps_original_verifier_and_plan(setup, tmp_path
             and meta["data_flow_plan"] == plan
         )
         total = next(item for item in verdict["criteria"] if item["id"] == "total")
-        assert total["version"] == 1 and total["status"] == "met"
+        assert total["version"] == initial_version and total["status"] == "met"
+    edited = next(c.version for c in read_criteria(task) if c.id == "total")
+    assert edited == initial_version + 1
 
 
 def test_copy_time_counts_against_batch_budget(setup, tmp_path, monkeypatch):

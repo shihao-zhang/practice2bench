@@ -120,6 +120,14 @@ PY
 """
 
 
+def decision_scope(instruction: str) -> str:
+    """Expose the task scope in the brief, interview, solver copy and runner."""
+    scope = "只需说明你的第一个决定及其依据。"
+    return (
+        instruction if scope in instruction else instruction.rstrip() + "\n\n" + scope
+    )
+
+
 def _from_episode(
     source: Path, task_id: str, family: str, noted_at: str | None
 ) -> tuple[Task, list[dict[str, Any]], list[dict[str, Any]], str]:
@@ -151,7 +159,10 @@ def _from_episode(
         }
     )
     user_turns = [event["text"] for event in context if event["kind"] == "user_message"]
-    return task, context, excerpt, user_turns[-1] if user_turns else ""
+    instruction = user_turns[-1] if user_turns else ""
+    if task.test_point == "first_decision":
+        instruction = decision_scope(instruction)
+    return task, context, excerpt, instruction
 
 
 def _initialize(

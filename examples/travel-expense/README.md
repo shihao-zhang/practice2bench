@@ -5,11 +5,32 @@ Every person, policy, expense and conversation in this directory was created for
 | Entry | Purpose |
 | --- | --- |
 | `trace/session.jsonl`, `materials/`, `final/` | Synthetic raw rollout, two contemporaneous files, and candidate document. |
-| `task/` | Frozen original; six criteria, local checks, blind interview and sample artifacts. |
+| `task/` | Revised original with seven criteria, local checks, blind interview and sample artifacts. |
 | `task-adjacent/` | Separate pack and frozen materials for the same task family. |
 | `quickstart.py` | Uses the installed CLI to replay the recorded authoring decisions and optionally run a real Codex. |
 
-The original authoring pass used the p2b-author Skill and a fresh agy Orchestrator (Carbon) session with the candidate withheld. Carbon simulated the finance reviewer from the provided policy, ledger and original failure. The published rubric condenses that draft into six independently assessable statements, retaining the prescribed distinction between hard constraints, organizational convention and personal preference. Each pack records the interview and reveal. The two judged criteria remain unvalidated.
+The original authoring pass used the p2b-author Skill and a fresh agy Orchestrator (Carbon) session with the candidate withheld. Carbon simulated the finance reviewer from the provided policy, ledger and original failure. The six original criteria distinguish hard constraints, organizational convention and personal preference. Revision 2 adds a seventh deterministic criterion for readable tables and totals. A missing or ambiguous value fails the format criterion. Financial checks that cannot read it return `undecidable`. Independently readable wrong amounts still count. See the [five synthetic contrasts](../../tests/fixtures/review-v0.2.0/README.md). Each pack records the interview and reveal. The two judged criteria remain unvalidated.
+
+
+## 离线差旅回归 / Offline expense replay
+
+从源码仓库根目录运行。
+
+~~~sh
+uv run --locked p2b demo --offline --out runs/replay
+~~~
+
+重放导入 15 条日志记录，选取一次报销误判，生成含 7 条判据的题包 `runs/replay/task`。里面的 `p2b/interview.md` 解释出题依据，`p2b/samples/` 保存对照。再次运行时选一个新的 `--out` 目录。省略 `--out` 时自动在 `runs/` 下新建目录。
+
+| 样本 | 预期结果 | 可以复核的判断 |
+| --- | --- | --- |
+| 原错误输出 | `valid_fail` | 原报 2180 元，住宿超过实际城市上限、餐费和餐补重复、无票先报。 |
+| 正确输出 | `pass` | 按制度逐行核定后应报 1740 元。 |
+| 不同但正确的输出 | `pass` | R08 单列待补，本次计零元。 |
+| 漏掉总额 | `valid_fail` | 单独违反 format，逐行可读的金额继续核对。 |
+| 相邻题 | 在变体题包中通过 | R03 城市改为上海，该笔可报 600 元，总计 1940 元。 |
+
+The command builds a fresh pack from the supplied trace. The primary task pays ¥1,740. Changing only the city of R03 changes the amount due to ¥1,940. The missing-total example exercises the format criterion. Use a fresh directory to replay again.
 
 ~~~sh
 p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples/alt_correct --judge fake --trust-checks

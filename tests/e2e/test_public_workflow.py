@@ -59,14 +59,18 @@ def test_public_quickstart_and_runner(tmp_path):
     pack = replay / "task"
     rules = yaml.safe_load((pack / "p2b/criteria.yaml").read_bytes())
     assert sorted((r["basis"], r["method"]) for r in rules) == sorted(
-        [("hard_constraint", "deterministic")] * 3
+        [("hard_constraint", "deterministic")] * 4
         + [("org_convention", "judged")] * 2
         + [("personal_preference", "deterministic")]
     )
     candidate = cli("author", "context", pack)["final_candidate"]
     assert len(candidate) == 1 and "1740" in candidate[0]["text"]
     verdict = cli("verify", pack, pack / "p2b/samples/should_fail", "--judge", "fake")
-    expected_critical = {r["id"] for r in rules if r["basis"] == "hard_constraint"}
+    expected_critical = {
+        r["id"]
+        for r in rules
+        if r["basis"] == "hard_constraint" and r["id"] != "format"
+    }
     assert (
         verdict["outcome"] == "valid_fail"
         and set(verdict["critical_failures"]) == expected_critical
@@ -146,7 +150,7 @@ def test_public_quickstart_and_runner(tmp_path):
         assert meta["canary_intact"] and meta["data_flow_plan"] == plan
     report = cli("report", runs, "--aa", snapshot["config_sha256"], "--format", "json")
     assert len(report["tasks"]) == 1 and len(report["tasks"][0]["runs"]) == 2
-    assert all(len(row["criteria"]) == 6 for row in report["tasks"][0]["runs"])
+    assert all(len(row["criteria"]) == 7 for row in report["tasks"][0]["runs"])
 
 
 def test_adjacent_city_changes_only_one_input_and_decision():
@@ -174,6 +178,6 @@ def test_adjacent_city_changes_only_one_input_and_decision():
         "fake",
         "--trust-checks",
     )
-    assert verdict["outcome"] == "pass" and len(verdict["criteria"]) == 6
+    assert verdict["outcome"] == "pass" and len(verdict["criteria"]) == 7
     sample = (adjacent / "p2b/samples/should_pass/review.md").read_text("utf-8")
     assert "1940" in sample and "| R03 | 乙 | 600 |" in sample

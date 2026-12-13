@@ -44,13 +44,13 @@ changed_files=1  A_equals_restored=true  credential_rotation_preserved=true
 ## Run the task
 
 ~~~sh
-p2b combo create --harness codex --snapshot bench/config-A --model gpt-6.2-astra --out bench/a.yaml
+p2b combo create --harness codex --snapshot bench/config-A --model "<model ID>" --out bench/a.yaml
 p2b run examples/travel-expense/task --combo bench/a.yaml --runs 3 --timeout 120 --budget 720 --out runs/baseline --plan
 p2b run examples/travel-expense/task --combo bench/a.yaml --runs 3 --timeout 120 --budget 720 --out runs/baseline --trust-checks
 p2b report runs/baseline --format md
 ~~~
 
-`--timeout` caps each SUT invocation in seconds. `--budget` caps the batch wall time in seconds and `--runs` limits SUT calls. These are execution limits; provider billing and server-side model updates remain external. The local verifier also runs trusted check scripts. Judged criteria use a separate authenticated Codex process, or a recorded FakeJudge with `--judge fake`.
+`--timeout` caps each SUT invocation in seconds. `--budget` caps the batch wall time in seconds and `--runs` limits SUT calls. These are execution limits; provider billing and server-side model updates remain external. The local verifier also runs trusted check scripts. Judged criteria use a separately selected harness and model via `--judge HARNESS:MODEL`, or a local recording with `--judge fake`.
 
 The host stages only visible input files in a fresh temporary work directory. The Codex document runner uses `-a never exec --ephemeral --ignore-user-config --ignore-rules --sandbox read-only`, with web search disabled, a scrubbed process environment and external tool integrations disabled. User-level and project MCP settings are excluded from the live invocation. OS sandboxing restricts model tool writes. The model connection uses the configured authentication reference. A sibling canary with random bytes is checked after each run, including failed and timed-out runs. If the canary changes, the batch stops, records `infra_error / boundary_violation` and retains the audit evidence. The regression test deliberately modifies the temporary canary and verifies that the remaining scheduled runs never start. [Native CLI options](https://developers.openai.com/codex/cli/reference/) · [Codex security](https://developers.openai.com/codex/security/)
 

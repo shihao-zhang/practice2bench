@@ -67,7 +67,7 @@ def _demo(args: argparse.Namespace) -> dict[str, Any] | str:
         return result
     return (
         "合成演练已完成 · 等待人工复核\n"
-        "修订后，参考解和另一种合理做法都通过了，错误答卷仍被拒绝。\n"
+        "修订后，参考解、不同排序和独立试答均通过，错误答卷仍被拒绝。\n"
         f"请打开本机审题页 {result['html']}\n"
         "仅离线重放，未调用模型、批准或提交题目。"
     )
@@ -97,7 +97,12 @@ def _reveal(args: argparse.Namespace) -> dict[str, Any]:
 
 def _audit(args: argparse.Namespace) -> dict[str, Any]:
     return audit_transcript(
-        args.task_dir, args.transcript, format=args.format, harness=args.harness
+        args.task_dir,
+        args.transcript,
+        format=args.format,
+        harness=args.harness,
+        session_id=args.session_id,
+        author_session_id=args.author_session_id,
     )
 
 
@@ -113,7 +118,9 @@ def _calibrate(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _review(args: argparse.Namespace) -> dict[str, Any]:
-    return resolve_task(args.task_dir, args.resolve)
+    return resolve_task(
+        args.task_dir, args.resolve, decision=args.decision, criteria=args.criterion
+    )
 
 
 def _preflight(args: argparse.Namespace) -> dict[str, Any]:
@@ -268,6 +275,17 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     review.add_argument(
         "--resolve", required=True, help="Record your findings and decision"
     )
+    review.add_argument(
+        "--decision",
+        choices=("genuine_difficulty", "task_defect", "reviewed"),
+        default="reviewed",
+        help="Record a persistent decision on this revision, or clear existing runs only",
+    )
+    review.add_argument(
+        "--criterion",
+        action="append",
+        help="Limit a difficulty decision to the specified failing criteria (repeatable)",
+    )
     review.set_defaults(handler=_review)
     author = subparsers.add_parser("author", help="Conduct a blind expert interview")
     actions = author.add_subparsers(required=True, dest="author_command")
@@ -377,5 +395,13 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     audit.add_argument("--format", choices=["auto", "text", "jsonl"], default="auto")
     audit.add_argument(
         "--harness", help="read a native transcript using this harness's importer"
+    )
+    audit.add_argument(
+        "--session-id",
+        help="Optional session B identifier, stored only as a local digest",
+    )
+    audit.add_argument(
+        "--author-session-id",
+        help="Compare a session A identifier with --session-id, retaining digests only",
     )
     audit.set_defaults(handler=_audit)

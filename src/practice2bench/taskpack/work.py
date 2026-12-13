@@ -11,9 +11,17 @@ from typing import Any
 from practice2bench.episode.cli import parse_episode
 
 from .blind import audit_status, check_blind_inputs
+from .commitment import audit_current
 from .deliverables import validate_deliverables
 from .models import EpisodeReference, WorkBrief, WorkConfirmation, WorkSnapshot
-from .pack import init_pack, read_criteria, read_state, read_task, validate_pack
+from .pack import (
+    decision_scope,
+    init_pack,
+    read_criteria,
+    read_state,
+    read_task,
+    validate_pack,
+)
 from .storage import (
     bundled_path,
     digest,
@@ -93,6 +101,8 @@ def prepare_work(
 ) -> dict[str, Any]:
     """Select named inputs only. Private references never enter the SUT context."""
     brief = WorkBrief.model_validate(load_yaml(brief_path))
+    if brief.test_point == "first_decision":
+        brief.instruction = decision_scope(brief.instruction)
     validate_deliverables(brief.deliverables)
     root = materials.resolve(strict=True)
     if not root.is_dir():
@@ -217,7 +227,7 @@ def author_status(folder: Path) -> dict[str, Any]:
     elif not state["revealed_at"]:
         if not criteria:
             stage, action = "blind_interview", "author context --plan"
-        elif audit == "not_audited":
+        elif audit == "not_audited" or not audit_current(folder, state):
             stage, action = "audit", "author audit-transcript"
         else:
             stage, action = "reveal", "author reveal"
