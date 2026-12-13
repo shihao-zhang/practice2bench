@@ -11,18 +11,41 @@
 
 Use the same harness argument to audit an interview. For example, `p2b author audit-transcript TASK session.local.json --harness opencode` parses the native export and compares the pre-reveal records against the candidate markers. The audit scans the original text fields as well as normalized messages, including fields omitted from the working Episode. The source digest links the two views of the same input. Select a private transcript for this operation. Its results contain counts and a fingerprint.
 
+## 使用自己的模型账号交替作答
+
+下列命令适用于已登录 Codex、Antigravity 且有相应模型额度的账号。先按照[差旅演练](../examples/travel-expense/README.md)生成 `runs/replay/task`。若已完成两会话出题，把命令中的 `runs/replay/task` 换成自己的冻结题包目录。被测模型来自 OpenAI 和 Google，judge 通过 Antigravity 调用 Anthropic 模型。请用各家 CLI 实际可用的模型 ID 替换尖括号内的占位符。`p2b harness list` 只列出已安装的客户端和适配器能力。快照发现目录设为公开示例，仓库级指令也可能进入清单。先校准对照样本，预览发送内容。
+
+~~~sh
+uv run --locked p2b harness list
+uv run --locked p2b pack calibrate runs/replay/task --judge fake
+uv run --locked p2b snapshot --harness codex --home examples/travel-expense --project examples/travel-expense --user-root examples/travel-expense --out bench/snapshot-A
+uv run --locked p2b snapshot --harness antigravity --home examples/travel-expense --project examples/travel-expense --user-root examples/travel-expense --out bench/snapshot-B
+uv run --locked p2b combo create --harness codex --snapshot bench/snapshot-A --model "<你的 Codex 模型 ID>" --out bench/a.yaml
+uv run --locked p2b combo create --harness antigravity --snapshot bench/snapshot-B --model "<你的 Antigravity 模型 ID>" --out bench/b.yaml
+uv run --locked p2b run runs/replay/task --combo bench/a.yaml --combo bench/b.yaml --interleave --runs 2 --judge "antigravity:<第三家厂商的 judge 模型 ID>" --timeout 480 --budget 3600 --out runs/comparison --plan
+~~~
+
+查看接收方和输入后再运行。顺序为 A、B、A、B。若每次都完成作答，两个需要模型判断的判据共触发八次独立评分请求。每份运行记录包含组合、请求模型、实际报告模型、产物、逐项结果与数据去向。
+
+~~~sh
+uv run --locked p2b run runs/replay/task --combo bench/a.yaml --combo bench/b.yaml --interleave --runs 2 --judge "antigravity:<第三家厂商的 judge 模型 ID>" --timeout 480 --budget 3600 --out runs/comparison
+uv run --locked p2b report runs/comparison --format md
+~~~
+
+每组两次只用于检验调度。要判断差异方向，先收集独立 A/A 基线，再用同一题目和判据交替运行。[比较条件](scoring.md)
+
 ## Create a combination
 
 ~~~sh
 p2b import examples/travel-expense/trace/session.jsonl --harness codex --out bench/episode.json
 p2b snapshot --harness codex --out bench/snapshot-A
-p2b combo create --harness codex --snapshot bench/snapshot-A --model gpt-6.2-astra --out bench/a.yaml
+p2b combo create --harness codex --snapshot bench/snapshot-A --model "<model ID>" --out bench/a.yaml
 p2b run examples/travel-expense/task --combo bench/a.yaml --out runs/aa --runs 4 --plan
 ~~~
 
 The YAML records the harness, the snapshot location, its content fingerprint and the requested model. The combination identity is portable across directory moves. Explicit `--model` overrides the snapshot model. Without that flag the harness uses its captured runtime or default selection and records `requested_model: unpinned`. If the harness reports the model it actually used, the run stores that value in `actual_model`. An unavailable actual model stays null. Each record also retains the snapshot manifest, its fingerprint, the harness version, model vendor, phase, sequence and trial number.
 
-`p2b restore bench/snapshot-A` restores the recorded files at the original roots. Supply the same `--home`, `--project` and `--user-root` options used for capture. Use a dedicated profile for a restore rehearsal. The legacy `--agent`, `--config` and `p2b config snapshot/restore` forms still print migration hints in v0.3.0. See the [snapshot and restore procedure](run.md).
+`p2b restore bench/snapshot-A` restores the recorded files at the original roots. Supply the same `--home`, `--project` and `--user-root` options used for capture. Use a dedicated profile for a restore rehearsal. The legacy `--agent`, `--config` and `p2b config snapshot/restore` forms still print migration hints in v0.3.1. See the [snapshot and restore procedure](run.md).
 
 ## Alternate combinations
 

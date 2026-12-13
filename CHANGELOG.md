@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.1 · 2026-12-13
+
+- Require a current pre-reveal audit for both assignment and trace workflows. Keep the first decision visible in the task and avoid suggesting the answer.
+- Include a separately sourced synthetic answer in the installed exercise. Check table structure separately from monetary correctness in the travel examples.
+- Separate deterministic checks from incomplete grading, flag unequal discard rates, and retain reviewer decisions by task revision. Record verified denials alongside completed deliveries. Actual or unverifiable isolation failures still invalidate a run.
+- Shorten both getting-started guides and update the architecture figure. See [what changed and what needs field validation](docs/release-v0.3.1.md) and [the review disposition](docs/reviews/v0.2.0-review.md).
+
 ## v0.3.0 · 2026-12-13
 
 Expert authors can start with an assignment, selected materials or a recorded episode. Try `p2b author demo` offline, then use `p2b author guide` to work through an assignment. The CLI supports a separate interview, evidence-based calibration, explicit human review and separate solver and reviewer handoffs. [Release notes and checks](docs/release-v0.3.0.md)
