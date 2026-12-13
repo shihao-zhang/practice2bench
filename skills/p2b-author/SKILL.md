@@ -82,3 +82,9 @@ B 按 `interview_prompt` 先听专家独立回答。回到一个具体工作节�
 - 记录退回用 `p2b pack review TASK --decision return --digest DIGEST --note NOTE --criterion ID`。修订后重新冻结、校准、预检，用最新摘要和 `--decision revise` 记录回应。若题面或授权材料变了，重新确认工作，保留原包作对照。只有人明确批准当前版本，才可用 `--decision approve` 记录其意见。提供待复核材料就足以结束本轮，不要默认为通过。
 - `p2b pack export TASK --audience solver --draft --out DIR --plan --json` 列出作答版文件。评审版改用 `--audience reviewer`，放到另一个新目录。正式交接须已批准，去掉 `--draft`。核对后将 `--plan` 换成 `--digest MANIFEST_SHA256`，再执行 `p2b pack inspect DIR --digest MANIFEST_SHA256`。两个摘要分别是预检决定用的 digest 和导出清单的 manifest_sha256。默认只写本机。不要自动上传。
 - 记录投入时间、返工原因、专家分歧、是否留题。使用独立样本和固定的模型、工具、预算复验。个人回归先做 A/A。完整判分缺失时只解释确定性检查，另查各组作废比例。遇到 `suspect_task` 请专家先核对独立正例和意外误拒。确认真实难点后用 `p2b task review TASK --decision genuine_difficulty --criterion ID --resolve NOTE` 记录本版判据结论。确认题目有缺陷时改用 `--decision task_defect`，修订前暂停计入该题。机构自行决定录用与难度。
+
+## 机构试点可选
+
+对方在比较原流程和助手流程时，先约定领域、委托难度、存量题族、预算和收录规则。由你维护私有记录，不让专家填表。每份委托运行 `p2b pilot record --id CODE --workflow assisted --task TASK --out PRIVATE.json`，原流程用 `usual`。没成题也记工时，省略 `--task`。有独立试做材料时同时加 `--solver DIR --answer DIR`。用 `p2b pilot schema --json` 查看字段。只填已确认事实，先做题后看判据才可记录盲态，保留未解决的分歧。
+
+用 `p2b pilot report ENTRY... --json` 查看投入与收录，独立试验后加 `--baseline-runs AA --runs AB`。保留作废尝试和返工时间。先核查缺口，和专家分别确认收录、独立复核与复测结果。缺数据时说明哪一项还无法计算。
