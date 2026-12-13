@@ -5,13 +5,15 @@ from __future__ import annotations
 import os
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import AwareDatetime
+from pydantic import AwareDatetime, Field
 
 from .models import Digest, Identifier, Model, Nonblank
-from .pack import STATE_FILE, read_state, validate_pack
+from .pack import STATE_FILE, read_criteria, read_state, validate_pack
 from .storage import bundled_path, fingerprint, load_json, pack_lock, write_json
+
+Decision = Literal["reviewed", "genuine_difficulty", "task_defect"]
 
 
 class Resolution(Model):
@@ -19,6 +21,8 @@ class Resolution(Model):
     revision_sha256: Digest
     reviewed_at: AwareDatetime
     note: Nonblank
+    decision: Decision = "reviewed"
+    criteria: list[Identifier] = Field(default_factory=list)
 
 
 def _index(task_id: str, revision: str) -> Path:
@@ -34,10 +38,21 @@ def local_resolution(task_id: str, revision: str) -> Resolution | None:
     return Resolution.model_validate(load_json(path)) if path.is_file() else None
 
 
-def resolve_task(task: Path, note: str) -> dict[str, Any]:
+def resolve_task(
+    task: Path,
+    note: str,
+    *,
+    decision: Decision = "reviewed",
+    criteria: list[str] | None = None,
+) -> dict[str, Any]:
     with pack_lock(task):
         frozen = validate_pack(task, persist=False)
+        ids = sorted(set(criteria or []))
+        if set(ids) - {c.id for c in read_criteria(task)}:
+            raise ValueError("Unknown reviewed criterion")
         resolution = Resolution(
+            decision=decision,
+            criteria=ids,
             task_id=frozen["id"],
             revision_sha256=frozen["revision_sha256"],
             reviewed_at=datetime.now(UTC),

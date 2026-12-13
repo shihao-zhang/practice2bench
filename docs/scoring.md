@@ -13,6 +13,10 @@ p2b report tests/fixtures/runs --ab cfgA cfgB --format html
 For each task and combination, the ability denominator is `pass + valid_fail`. A row with 1 pass, 1 timeout and 2 infrastructure errors therefore reports 1/1 eligible and 4 total runs. Timeout, infrastructure error and undecidable counts remain visible. The report lists critical failures separately by run and criterion. It computes no compensating weighted score. A report compares matching task versions, frozen rubric revisions and criterion versions.
 
 
+The JSON `score_views` object separates the full pass rate from the deterministic checks for each combination. The raw five outcome counts remain available. A confirmed deterministic hard failure stays `valid_fail` even if the judge failed. When a scored judgment is missing, the full pass rate is unavailable. The affected A/A spread and A/B direction are withheld. A deterministic pass requires all applicable local requirements to be satisfied. Failed checks, unusable deliveries and timeouts cannot supply a pass. A judge-only error still permits inspection of completed deterministic checks. Older rows with no method cannot establish deterministic coverage.
+
+The report compares the fractions of observed attempts lost to timeout, infrastructure error or indeterminate results. Unequal rates produce an `attrition_difference` warning with both denominators and the signed difference B minus A. Baseline observations are separate. A warning flags possible selection bias and makes no claim of significance.
+
 ## Inspect shared failures before interpreting a score
 
 The report lists which positive and negative samples have actually exercised each criterion. A single-sided criterion needs a contrasting example. Records without a calibration cannot establish coverage. When several runs have distinct frozen evidence, the report presents their views individually. Reporting reads saved observations and makes no model calls. [Prepare sample evidence](authoring.md#exercise-both-sides-of-a-criterion)
@@ -22,10 +26,12 @@ The all-failure screen is a heuristic. It requires two or more combinations, at 
 Check the snapshot, the range of accepted answers, and whether a requirement should allow a clarifying question. Record the conclusion against the task revision.
 
 ```sh
-p2b task review TASK --resolve "The original material includes the cap. Both acceptable layouts pass."
+p2b task review TASK --decision genuine_difficulty --criterion lodging --resolve "The original material includes the cap. Both acceptable layouts pass."
 ```
 
-The task ledger saves the note, time and revision digest. A local index under `~/.p2b/task_reviews/` lets reports over previous runs on this machine find the resolution. Keep the note in the private task when it includes professional context. A revised pack or another failed run after review triggers a fresh assessment. A passing observation breaks the all-failure condition.
+The task ledger saves the note, time and revision digest. A local index under `~/.p2b/task_reviews/` lets reports over previous runs on this machine find the resolution. Keep the note in the private task when it includes professional context. Use `--decision genuine_difficulty` for a confirmed difficulty on this revision. Repeat `--criterion ID` to scope it to specific shared failures. Omitting the IDs applies the decision to the entire revision. With `--decision task_defect`, observations on that revision are excluded from ability comparisons even if a later run passes. The raw counts remain visible. A new revision requires new evidence. The legacy `--resolve NOTE` form without a decision covers only earlier observations.
+
+For a shared failure, inspect accepted independent alternatives and examples the rubric unexpectedly rejected. The reminder can help decide what to review first. Calibration by itself does not clear a suspect task. This review has a different purpose from `pack review`, which controls the handoff.
 
 ## A/A before A/B
 

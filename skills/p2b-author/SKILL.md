@@ -68,4 +68,4 @@ B 按 `interview_prompt` 先听专家独立回答。回到一个具体工作节�
 - `p2b pack preflight TASK --html PRIVATE.html --json` 只读当前证据，不执行判分。请独立审题人先试做，再看逐条引文、对照答卷和警告。审题页含私有笔记，不能直接用作题面。若实际结果和预期不同，先检查是不是题面、判据或工具出了问题。
 - 记录退回用 `p2b pack review TASK --decision return --digest DIGEST --note NOTE --criterion ID`。修订后重新冻结、校准、预检，用最新摘要和 `--decision revise` 记录回应。若题面或授权材料变了，重新确认工作，保留原包作对照。只有人明确批准当前版本，才可用 `--decision approve` 记录其意见。提供待复核材料就足以结束本轮，不要默认为通过。
 - `p2b pack export TASK --audience solver --draft --out DIR --plan --json` 列出作答版文件。评审版改用 `--audience reviewer`，放到另一个新目录。正式交接须已批准，去掉 `--draft`。核对后将 `--plan` 换成 `--digest MANIFEST_SHA256`，再执行 `p2b pack inspect DIR --digest MANIFEST_SHA256`。两个摘要分别是预检决定用的 digest 和导出清单的 manifest_sha256。默认只写本机。不要自动上传。
-- 记录投入时间、返工原因、专家分歧、是否留题。使用独立样本和固定的模型、工具、预算复验。个人回归先做 A/A。遇到 `suspect_task` 请专家复核并用 `p2b task review TASK --resolve NOTE` 记录结论。机构自行决定录用与难度。
+- 记录投入时间、返工原因、专家分歧、是否留题。使用独立样本和固定的模型、工具、预算复验。个人回归先做 A/A。完整判分缺失时只解释确定性检查，另查各组作废比例。遇到 `suspect_task` 请专家先核对独立正例和意外误拒。确认真实难点后用 `p2b task review TASK --decision genuine_difficulty --criterion ID --resolve NOTE` 记录本版判据结论。确认题目有缺陷时改用 `--decision task_defect`，修订前暂停计入该题。机构自行决定录用与难度。

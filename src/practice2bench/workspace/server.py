@@ -22,6 +22,10 @@ class BoundaryViolation(ValueError):
     kind = "boundary_violation"
 
 
+class PolicyDenied(ValueError):
+    """An operation was rejected before taking effect."""
+
+
 class BudgetExceeded(TimeoutError):
     pass
 
@@ -171,9 +175,7 @@ def query_csv(text: str, query: str, deadline: float, path: str = "") -> str:
         )
     except sqlite3.Error as exc:
         if prohibited:
-            raise BoundaryViolation(
-                "Only queries of the supplied CSV are allowed"
-            ) from exc
+            raise PolicyDenied("Only queries of the supplied CSV are allowed") from exc
         raise ValueError(
             f"{exc}. Query the CSV using SELECT * FROM data. Columns: {', '.join(header)}"
         ) from exc
@@ -209,7 +211,9 @@ class Workspace:
         try:
             path = bundled_path(self.root, name)
         except ValueError as exc:
-            raise BoundaryViolation(
+            if str(exc).startswith("Linked pack member"):
+                raise BoundaryViolation("Linked workspace member") from exc
+            raise PolicyDenied(
                 "Expected a relative non-linked file inside the workspace"
             ) from exc
         for part in name.split("/"):
@@ -219,9 +223,9 @@ class Workspace:
                 or part.rstrip(" .") != part
                 or Path(part).is_reserved()
             ):
-                raise BoundaryViolation("Invalid workspace member")
+                raise PolicyDenied("Invalid workspace member")
         if writing and not name.startswith(("artifacts/", "scratch/")):
-            raise BoundaryViolation("Writable directories are artifacts/ and scratch/")
+            raise PolicyDenied("Writable directories are artifacts/ and scratch/")
         if path.exists() and (not path.is_file() or path.stat().st_nlink != 1):
             raise BoundaryViolation("Expected an ordinary unlinked file")
         return path
@@ -231,7 +235,7 @@ class Workspace:
             raise BudgetExceeded("workspace tool budget exhausted")
         definition = next((t for t in self.tools if t["name"] == name), None)
         if definition is None:
-            raise BoundaryViolation("Tool is outside the workspace policy")
+            raise PolicyDenied("Tool is outside the workspace policy")
         if set(args) != set(definition["inputSchema"]["required"]) or not all(
             isinstance(x, str) for x in args.values()
         ):
@@ -260,6 +264,9 @@ class Workspace:
         status = "ok"
         try:
             result = self.execute(name, args)
+        except PolicyDenied as exc:
+            status = "policy_denied"
+            result = str(exc)
         except BoundaryViolation as exc:
             status = "boundary_violation"
             result = str(exc)

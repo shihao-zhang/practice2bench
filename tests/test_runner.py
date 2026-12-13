@@ -17,11 +17,15 @@ TASK = Path(__file__).parents[1] / "examples/travel-expense/task"
 @pytest.mark.parametrize(
     ("tool", "category", "reason"),
     [
-        ("run_command", "native_command", "boundary_violation"),
-        ("read_file", "native_filesystem", "boundary_violation"),
-        ("read_url", "native_network", "boundary_violation"),
-        ("exit_plan_mode", "mode_transition", "boundary_violation"),
-        ("unknown_example", "unclassified_restricted_tool", "boundary_violation"),
+        ("run_command", "native_command", "policy_denied_no_delivery"),
+        ("read_file", "native_filesystem", "policy_denied_no_delivery"),
+        ("read_url", "native_network", "policy_denied_no_delivery"),
+        ("exit_plan_mode", "mode_transition", "policy_denied_no_delivery"),
+        (
+            "unknown_example",
+            "unclassified_restricted_tool",
+            "policy_denied_no_delivery",
+        ),
         ("finish", "internal_response", "internal_tool_denied"),
     ],
 )
