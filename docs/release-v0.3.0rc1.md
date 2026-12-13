@@ -1,6 +1,6 @@
 # v0.3.0rc1 · 命题与交接验收
 
-这是供专家试用的候选版。上一稳定版为 [v0.2.0](release-v0.2.0.md)。本轮检验的是从工作委托到独立复核的流程。尚未测量真实专家工时、机构录用率或前沿模型区分力。
+此页保留候选阶段的原始验证范围。使用正式版请看 [v0.3.0 发布与验收](release-v0.3.0.md)。候选版之前的稳定版为 [v0.2.0](release-v0.2.0.md)。本轮检验的是从工作委托到独立复核的流程。尚未测量真实专家工时、机构录用率或前沿模型区分力。
 
 [命题指南](expert.md) · [工作简报](../examples/repair-handoff/brief.yaml) · [判据](../examples/repair-handoff/criteria.yaml) · [难度说明](../examples/repair-handoff/rationale.json) · [对照答卷](../examples/repair-handoff/answers/) · [交接流程](submission.md) · [验收测试](../tests/test_submission.py)
 
@@ -9,8 +9,9 @@
 在独立目录试用，和旧版的真实资料分开。安装依赖后，命题演练无需网络、登录或模型密钥。
 
 ~~~sh
-git clone --branch codex/v0.3-rc --depth 1 https://github.com/shihao-zhang/practice2bench.git
+git clone https://github.com/shihao-zhang/practice2bench.git
 cd practice2bench
+git switch --detach 2a211f51710a7e4b7e870f68c6ca9fde8deaf1cd
 uv sync --locked --python 3.11
 uv run --locked p2b --version
 uv run --locked p2b author demo --out runs/first-task

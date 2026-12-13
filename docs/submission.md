@@ -59,4 +59,4 @@ Omit `--draft` after approval. For each audience, choose a new directory, review
 
 The manifest names every payload file with size and SHA-256. Its own digest is returned separately. A reviewer receives a non-executable evidence bundle. To run the checks, use a reviewed, trusted task pack. File lists alone cannot detect sensitive text or answers typed into a material, prompt, rationale or sample. Read the planned files before sharing.
 
-For trial evidence and limitations, see the [candidate acceptance record](release-v0.3.0rc1.md).
+For trial evidence and limitations, see the [release and verification notes](release-v0.3.0.md).

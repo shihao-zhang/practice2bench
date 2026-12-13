@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "practice2bench"
-version = "0.3.0rc1"
+version = "0.3.0"
 description = "Turn expert work and selected agent traces into verifiable evaluation tasks."
 readme = "README.md"
 requires-python = ">=3.11"

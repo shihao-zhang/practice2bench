@@ -1,10 +1,10 @@
 # practice2bench
 
-**v0.3.0rc1 候选版 · Python 3.11+ · MIT**
+**[v0.3.0 稳定版](https://github.com/shihao-zhang/practice2bench/releases/tag/v0.3.0) · Python 3.11+ · MIT**
 
 把工作里一次需要专业判断的决定做成一道能试做、能复核、能返修的题。专家可以带着机构委托、几份材料或一段 Agent 会话开始。出题助手负责整理材料、追问依据和准备对照答卷。专家决定哪些做法合格，机构按原有流程选题、审核和收录。
 
-[English](README.en.md) · [专家第一题](docs/expert.md) · [候选版验收](docs/release-v0.3.0rc1.md) · [M3 任务卡](docs/tasks/M3.md) · [v0.2.0 评审](docs/review.md)
+[English](README.en.md) · [专家第一题](docs/expert.md) · [发布与验收](docs/release-v0.3.0.md) · [M3 任务卡](docs/tasks/M3.md) · [v0.2.0 评审](docs/review.md)
 
 ## 先审一道题
 
@@ -13,7 +13,7 @@
 安装 [uv](https://docs.astral.sh/uv/) 和 Git 后在新目录运行。首次安装需要下载依赖，演练本身离线运行，无需模型账号。
 
 ~~~sh
-git clone --branch codex/v0.3-rc --depth 1 https://github.com/shihao-zhang/practice2bench.git
+git clone --branch v0.3.0 --depth 1 https://github.com/shihao-zhang/practice2bench.git
 cd practice2bench
 uv run --locked p2b author demo --out runs/first-task
 ~~~
@@ -28,7 +28,7 @@ uv run --locked p2b author demo --out runs/first-task
 
 > 请先运行 `p2b author guide`，按里面的方法陪我出第一道题。先用业务语言复述谁委托我做什么、谁用结果、要做哪个决定。每次只问一个会改变判断的问题。等我确认后再写题。不要自动上传、批准或扫描其他项目。
 
-在源码目录用 `uv run --locked p2b` 代替 `p2b`。可从委托直接起步，也可指定一组项目材料让助手找出值得讨论的工作。选用历史会话时由你指定来源。先给参考解和先做独立试答两种顺序都可用。[出题指南](docs/expert.md) · [预检与交接](docs/submission.md) · [安装与升级](docs/release-v0.3.0rc1.md)
+在源码目录用 `uv run --locked p2b` 代替 `p2b`。可从委托直接起步，也可指定一组项目材料让助手找出值得讨论的工作。选用历史会话时由你指定来源。先给参考解和先做独立试答两种顺序都可用。[出题指南](docs/expert.md) · [预检与交接](docs/submission.md) · [安装与升级](docs/release-v0.3.0.md)
 
 ## 同一套判据也能用来做回归测试
 
@@ -48,7 +48,7 @@ uv run --locked p2b author demo --out runs/first-task
 uv run --locked p2b demo --offline --out runs/replay
 ~~~
 
-重放导入 15 条日志记录，选取一次报销误判，生成含 6 条判据的题包 `runs/replay/task`。里面的 `p2b/interview.md` 解释出题依据，`p2b/samples/` 保存对照。再次运行时选一个新的 `--out` 目录。省略 `--out` 时自动在 `runs/` 下新建目录。独立安装 CLI 可用 `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@codex/v0.3-rc"`。示例命令从源码仓库根目录执行。
+重放导入 15 条日志记录，选取一次报销误判，生成含 6 条判据的题包 `runs/replay/task`。里面的 `p2b/interview.md` 解释出题依据，`p2b/samples/` 保存对照。再次运行时选一个新的 `--out` 目录。省略 `--out` 时自动在 `runs/` 下新建目录。独立安装 CLI 可用 `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.3.0"`。示例命令从源码仓库根目录执行。
 
 | 样本 | 预期结果 | 可以复核的判断 |
 | --- | --- | --- |
@@ -130,4 +130,4 @@ uv run --locked p2b report runs/comparison --format md
 
 judge 必须来自与全部被测模型不同的厂商。遇到同厂商、未锁定模型或厂商未知时，照常执行确定性检查，需要 judge 的判据标为 `undecidable` 并写明原因。`verify` 可读取产物旁的运行记录，或通过 `--combo` 显式声明来源。保持真实会话、题包、快照和运行记录私有。
 
-`--agent`、`--config`、`p2b config snapshot` 与 `p2b config restore` 在本候选版仍可用并显示迁移提示。分别改用 `--harness`、`--combo`、`p2b snapshot` 与 `p2b restore`。旧题包和旧运行记录仍可读取。[合成示例](examples/travel-expense/README.md) · [变更记录](CHANGELOG.md)
+`--agent`、`--config`、`p2b config snapshot` 与 `p2b config restore` 原定在 v0.3.0 移除。为兼容旧工作流，本版继续保留这些别名并显示迁移提示。分别改用 `--harness`、`--combo`、`p2b snapshot` 与 `p2b restore`。旧题包和旧运行记录仍可读取。[合成示例](examples/travel-expense/README.md) · [变更记录](CHANGELOG.md)

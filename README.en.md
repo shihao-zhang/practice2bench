@@ -1,10 +1,10 @@
 # practice2bench
 
-**v0.3.0rc1 release candidate · Python 3.11+ · MIT**
+**[v0.3.0 stable](https://github.com/shihao-zhang/practice2bench/releases/tag/v0.3.0) · Python 3.11+ · MIT**
 
 Turn a professional decision into a task that others can attempt, review and revise. Start with a commission, a set of work documents or an explicitly selected agent session. An authoring agent prepares the files and asks about the deciding evidence. Experts define acceptable work. Institutions retain their own screening, review and acceptance process.
 
-[中文](README.md) · [Authoring](docs/authoring.md) · [RC evidence](docs/release-v0.3.0rc1.md) · [M3 requirements](docs/tasks/M3.md) · [v0.2.0 review](docs/review.md)
+[中文](README.md) · [Authoring](docs/authoring.md) · [Release and verification](docs/release-v0.3.0.md) · [M3 requirements](docs/tasks/M3.md) · [v0.2.0 review](docs/review.md)
 
 ## Review a task offline
 
@@ -13,7 +13,7 @@ One repair ticket passed retesting exactly at the handoff. An earlier pass on a 
 Install Git and [uv](https://docs.astral.sh/uv/). Dependency installation needs a connection. The replay itself runs offline without model accounts.
 
 ~~~sh
-git clone --branch codex/v0.3-rc --depth 1 https://github.com/shihao-zhang/practice2bench.git
+git clone --branch v0.3.0 --depth 1 https://github.com/shihao-zhang/practice2bench.git
 cd practice2bench
 uv run --locked p2b author demo --out runs/first-task
 ~~~
@@ -28,7 +28,7 @@ Give a terminal-capable authoring agent an authorized work brief and the followi
 
 > Read `p2b author guide` and help me author my first task. Summarize the role, recipient, work and decision in plain language. Ask one consequential question at a time. Wait for my confirmation before drafting. Avoid uploading, approving or searching unrelated projects.
 
-Use `uv run --locked p2b` in a checkout. The guide is in Chinese and can be followed in the expert's language. It covers assignments with or without historical episodes, optional exploration of selected materials, and reference-first and trial-first workflows. [Review and handoff](docs/submission.md) · [Install and upgrade](docs/release-v0.3.0rc1.md)
+Use `uv run --locked p2b` in a checkout. The guide is in Chinese and can be followed in the expert's language. It covers assignments with or without historical episodes, optional exploration of selected materials, and reference-first and trial-first workflows. [Review and handoff](docs/submission.md) · [Install and upgrade](docs/release-v0.3.0.md)
 
 ## Reuse the rubric for regression tests
 
@@ -48,7 +48,7 @@ Run the original offline exercise from the same checkout.
 uv run --locked p2b demo --offline --out runs/replay
 ~~~
 
-The replay imports 15 log records, selects an expense-review mistake and creates a six-criterion pack at `runs/replay/task`. Inspect `p2b/interview.md` for the reasoning and `p2b/samples/` for the contrasts. Choose a new `--out` directory on each replay. Omitting `--out` creates a fresh directory under `runs/`. For a standalone CLI, use `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@codex/v0.3-rc"`. Run the example commands from the checkout root.
+The replay imports 15 log records, selects an expense-review mistake and creates a six-criterion pack at `runs/replay/task`. Inspect `p2b/interview.md` for the reasoning and `p2b/samples/` for the contrasts. Choose a new `--out` directory on each replay. Omitting `--out` creates a fresh directory under `runs/`. For a standalone CLI, use `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.3.0"`. Run the example commands from the checkout root.
 
 | Sample | Expected outcome | Decision to inspect |
 | --- | --- | --- |
@@ -130,4 +130,4 @@ Sample metadata records provenance. An eligible task without an independently so
 
 The judge's model vendor must differ from all subject vendors. A conflict, unpinned model or unknown vendor withholds external decisions. Local checks proceed and judged criteria receive `undecidable` with a reason. For `verify`, supply the original artifact directory alongside its run metadata or declare the subjects with `--combo`. Keep real sessions, tasks, snapshots and run evidence in private directories.
 
-The `--agent`, `--config`, `p2b config snapshot` and `p2b config restore` aliases still print migration hints in this candidate. Use `--harness`, `--combo`, `p2b snapshot` and `p2b restore` respectively. Prior task packs and run records remain readable. [Synthetic scenario](examples/travel-expense/README.md) · [Changelog](CHANGELOG.md)
+The `--agent`, `--config`, `p2b config snapshot` and `p2b config restore` aliases were slated for removal in v0.3.0. This release retains them with migration hints for compatibility. Use `--harness`, `--combo`, `p2b snapshot` and `p2b restore` respectively. Prior task packs and run records remain readable. [Synthetic scenario](examples/travel-expense/README.md) · [Changelog](CHANGELOG.md)
