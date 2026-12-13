@@ -39,7 +39,7 @@ p2b pack validate TASK
 p2b pack calibrate TASK --judge fake --plan
 p2b pack calibrate TASK --judge fake
 p2b pack preflight TASK --json
-p2b pack review TASK --decision revise --digest UPDATED_DIGEST --note "Removed the row order restriction and reran all three samples."
+p2b pack review TASK --decision revise --digest UPDATED_DIGEST --note "Removed the row order restriction and reran the samples."
 p2b pack preflight TASK --json
 ~~~
 

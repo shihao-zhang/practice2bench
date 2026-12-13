@@ -67,7 +67,7 @@ def _demo(args: argparse.Namespace) -> dict[str, Any] | str:
         return result
     return (
         "合成演练已完成 · 等待人工复核\n"
-        "修订后，参考解和另一种合理做法都通过了，错误答卷仍被拒绝。\n"
+        "修订后，参考解、不同排序和独立试答均通过，错误答卷仍被拒绝。\n"
         f"请打开本机审题页 {result['html']}\n"
         "仅离线重放，未调用模型、批准或提交题目。"
     )

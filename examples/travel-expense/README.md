@@ -5,11 +5,11 @@ Every person, policy, expense and conversation in this directory was created for
 | Entry | Purpose |
 | --- | --- |
 | `trace/session.jsonl`, `materials/`, `final/` | Synthetic raw rollout, two contemporaneous files, and candidate document. |
-| `task/` | Frozen original; six criteria, local checks, blind interview and sample artifacts. |
+| `task/` | Revised original with seven criteria, local checks, blind interview and sample artifacts. |
 | `task-adjacent/` | Separate pack and frozen materials for the same task family. |
 | `quickstart.py` | Uses the installed CLI to replay the recorded authoring decisions and optionally run a real Codex. |
 
-The original authoring pass used the p2b-author Skill and a fresh agy Orchestrator (Carbon) session with the candidate withheld. Carbon simulated the finance reviewer from the provided policy, ledger and original failure. The published rubric condenses that draft into six independently assessable statements, retaining the prescribed distinction between hard constraints, organizational convention and personal preference. Each pack records the interview and reveal. The two judged criteria remain unvalidated.
+The original authoring pass used the p2b-author Skill and a fresh agy Orchestrator (Carbon) session with the candidate withheld. Carbon simulated the finance reviewer from the provided policy, ledger and original failure. The six original criteria distinguish hard constraints, organizational convention and personal preference. Revision 2 adds a seventh deterministic criterion for readable tables and totals. A missing or ambiguous value fails the format criterion. Financial checks that cannot read it return `undecidable`. Independently readable wrong amounts still count. See the [five synthetic contrasts](../../tests/fixtures/review-v0.2.0/README.md). Each pack records the interview and reveal. The two judged criteria remain unvalidated.
 
 ~~~sh
 p2b verify examples/travel-expense/task examples/travel-expense/task/p2b/samples/alt_correct --judge fake --trust-checks

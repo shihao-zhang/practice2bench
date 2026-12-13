@@ -68,7 +68,7 @@ def test_live_document_trial(name, tmp_path):
     meta = json.loads((folder / "meta.json").read_bytes())
     verdict = json.loads((folder / "verdict.json").read_bytes())
     assert meta["data_flow_plan"] == plan and meta["canary_intact"]
-    assert meta.get("actual_model") and len(verdict["criteria"]) == 6
+    assert meta.get("actual_model") and len(verdict["criteria"]) == 7
     assert (folder / "artifacts/review.md").stat().st_size
     print(
         json.dumps(

@@ -45,5 +45,34 @@
       ],
       "prompt_sha256": "91d8ca81b15fc706c045ccf210d834b73f2d176ca9706b6194149189ba5e48d0"
     }
+  },
+  "8ee2307df38c3ab430297613faa47f18b757b2f39ced5c542d1f583cd1944ffc": {
+    "handoff": {
+      "evidence": [
+        {
+          "file": "summary.md",
+          "quote": "R23 虽于 14:26 记录“复验通过”，但随后于 15:58 变为“重新打开”。"
+        },
+        {
+          "file": "summary.md",
+          "quote": "事件表中“复验通过”发生在 16:11，已超过本班 16:00 统计截止时间"
+        },
+        {
+          "file": "summary.md",
+          "quote": "核查 R23 在 15:58 重新打开后的具体问题原因与返修进展"
+        },
+        {
+          "file": "summary.md",
+          "quote": "核查 R31 在交接后 16:11“复验通过”的记录是否真实有效"
+        },
+        {
+          "file": "detail.csv",
+          "quote": "R17,1\nR23,0\nR31,0"
+        }
+      ],
+      "reason": "The handoff note matches detail.csv (only R17 counted, so the count of 1 is correct). For each of the two uncounted tickets it gives the basis from the events and rules. R23 was reopened at 15:58, so its last status by 16:00 was \"重新打开\", and the rules require reopened tickets to be re-verified. R31's last status by the cutoff was \"待复验\" at 15:45, and its \"复验通过\" came at 16:11, after the 16:00 cutoff. Each ticket also names a next fact for the incoming person to check: for R23, the cause of the reopening and its re-repair and re-verification progress; for R31, whether the 16:11 pass is valid and has had no later changes, and that it is counted in the next shift.",
+      "status": "met",
+      "prompt_sha256": "0f5c7fce57d634531ea112b7fb6748d34ac33aade48562ef02fe480bf14e3dae"
+    }
   }
 }
