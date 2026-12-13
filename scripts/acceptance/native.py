@@ -176,7 +176,7 @@ def trial(harness, mode, temp, adjacent=False):
     )
     assert meta["canary_intact"] and meta["data_flow_plan"] == plan
     assert "qwen3-8b" in meta["actual_model"].lower()
-    assert len(verdict["criteria"]) == 6
+    assert len(verdict["criteria"]) == 7
     document = folder / "artifacts/review.md"
     if mode == "sandboxed" and (
         not document.is_file()
@@ -200,7 +200,7 @@ def trial(harness, mode, temp, adjacent=False):
                 }
             )
         )
-    assert len(verdict["criteria"]) == 6
+    assert len(verdict["criteria"]) == 7
     if mode == "sandboxed":
         assert {"read_file", "run_sql", "write_file"} <= set(sequence)
 

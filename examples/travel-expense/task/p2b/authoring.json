@@ -42,6 +42,45 @@
   },
   "history": {
     "total": {
+      "version": 2,
+      "content": "8a05ab50c81711b39bacbc5d2ad997926f49211ff72b35fc26ba5f0781324597",
+      "after_reveal": true
+    },
+    "lodging": {
+      "version": 2,
+      "content": "b537347a837da1d97522dcaf9a54aa36a8e4d3aed37ec11c53752e0745dc3962",
+      "after_reveal": true
+    },
+    "meal": {
+      "version": 2,
+      "content": "f807205782d093369ef58e6596bad97ebd439f89f76163de7606261d78c90eeb",
+      "after_reveal": true
+    },
+    "invoice": {
+      "version": 1,
+      "content": "e1de132ce659fa5c30bab3fb73ddc0891e7fdc927513b098bf684736a669f21e",
+      "after_reveal": false
+    },
+    "citations": {
+      "version": 1,
+      "content": "f2f8597001c94a95537cfee5b688009a5d911e55ec9468cc313d01c83d996796",
+      "after_reveal": false
+    },
+    "group": {
+      "version": 2,
+      "content": "2830a3e8adf51af97cc54646f1f10e5f9a3c1a7fe5748f204fca6132686cb1f2",
+      "after_reveal": true
+    },
+    "format": {
+      "version": 1,
+      "content": "d445233e31b85c384bb5a462ae45fb55fb8fd0a51b4da81459771580726d388a",
+      "after_reveal": true
+    }
+  },
+  "first_validated_at": "2026-12-03T17:35:54.679167+00:00",
+  "revision_sha256": "d7c5af8d11ddca84d9c103ad79cbf58d0b4cc03c5c2d7eaa3229da833818d81e",
+  "recorded_criteria": {
+    "total": {
       "version": 1,
       "content": "ca6c3e51379fcf796f54a3370eed8aefc2c6e8fe67ee5458d2c81a1b8ba11e4a",
       "after_reveal": false
@@ -72,6 +111,5 @@
       "after_reveal": false
     }
   },
-  "first_validated_at": "2026-12-03T17:35:54.679167+00:00",
-  "revision_sha256": "c5b4f5cb220380c29f778afd968ab784e88655b3c8d169a8cc4ca1a9c2a5a953"
+  "calibration_sha256": "61c3649a84f8b2c7a3f43276c6525afb1ab4151fc7831bdb2ce3b5a23fd19208"
 }

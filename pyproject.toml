@@ -25,13 +25,15 @@ where = ["src"]
 "share/practice2bench/examples/repair-handoff" = [
     "examples/repair-handoff/brief.yaml", "examples/repair-handoff/criteria.yaml",
     "examples/repair-handoff/interview.txt", "examples/repair-handoff/fake-judge.json",
-    "examples/repair-handoff/rationale.json",
+    "examples/repair-handoff/rationale.json","examples/repair-handoff/origins.json",
 ]
 "share/practice2bench/examples/repair-handoff/materials" = ["examples/repair-handoff/materials/events.csv", "examples/repair-handoff/materials/rules.md"]
 "share/practice2bench/examples/repair-handoff/checks" = ["examples/repair-handoff/checks/status.py"]
 "share/practice2bench/examples/repair-handoff/answers/should_pass" = ["examples/repair-handoff/answers/should_pass/detail.csv", "examples/repair-handoff/answers/should_pass/summary.md"]
 "share/practice2bench/examples/repair-handoff/answers/should_fail" = ["examples/repair-handoff/answers/should_fail/detail.csv", "examples/repair-handoff/answers/should_fail/summary.md"]
 "share/practice2bench/examples/repair-handoff/answers/alt_correct" = ["examples/repair-handoff/answers/alt_correct/detail.csv", "examples/repair-handoff/answers/alt_correct/summary.md"]
+
+"share/practice2bench/examples/repair-handoff/answers/alt_carbon" = ["examples/repair-handoff/answers/alt_carbon/detail.csv", "examples/repair-handoff/answers/alt_carbon/summary.md"]
 
 [dependency-groups]
 dev = ["ruff>=0.11", "mypy>=1.15", "pytest>=8", "types-PyYAML>=6"]

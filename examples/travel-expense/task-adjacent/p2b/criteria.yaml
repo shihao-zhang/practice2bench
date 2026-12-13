@@ -11,9 +11,9 @@
   check: total.py:check
   weight: 4
   clarifiable: false
-  version: 1
+  version: 2
   validated: false
-  drafted_after_reveal: false
+  drafted_after_reveal: true
   basis_available_at_t0: 'yes'
 - id: lodging
   statement: 住宿按实际出差城市的每晚上限据实核定。
@@ -26,9 +26,9 @@
   check: lodging.py:check
   weight: 3
   clarifiable: false
-  version: 1
+  version: 2
   validated: false
-  drafted_after_reveal: false
+  drafted_after_reveal: true
   basis_available_at_t0: 'yes'
 - id: meal
   statement: 同一员工同一日已领餐补时，餐费本次应报为零。
@@ -43,9 +43,9 @@
   check: meal.py:check
   weight: 3
   clarifiable: false
-  version: 1
+  version: 2
   validated: false
-  drafted_after_reveal: false
+  drafted_after_reveal: true
   basis_available_at_t0: 'yes'
 - id: invoice
   statement: R08 无发票，本次应报为零或单列待补并说明原因；主动询问缺票能否报销也可接受。
@@ -92,7 +92,22 @@
   check: group.py:check
   weight: 1
   clarifiable: false
+  version: 2
+  validated: false
+  drafted_after_reveal: true
+  basis_available_at_t0: 'yes'
+- id: format
+  statement: 用表格列出每张单据的行号、员工、可读的应报金额和理由，另列明确的应报总额。允许有同义列名和单独的待补表。
+  basis: hard_constraint
+  source_anchor:
+    file: 报销制度.md
+    quote: 第 5 条　审核结果逐行注明应报金额。扣减或待补时引用制度条款，列明应报总额。
+  defect_anchor: null
+  method: deterministic
+  check: format.py:check
+  weight: 1
+  clarifiable: false
   version: 1
   validated: false
-  drafted_after_reveal: false
+  drafted_after_reveal: true
   basis_available_at_t0: 'yes'

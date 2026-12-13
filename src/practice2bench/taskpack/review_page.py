@@ -174,6 +174,11 @@ def _samples(task: Path, r: dict[str, Any]) -> str:
     for s in sorted(r["samples"], key=lambda x: order.index(x["kind"])):
         name = s["sample"]
         label = _KIND[s["kind"]] + (" · " + escape(name) if name != s["kind"] else "")
+        if name in r["independent_alternatives"]:
+            provenance = (
+                "独立模型试答" if s["origin"] == "independent_model" else "专家亲写"
+            )
+            label = provenance + " · " + escape(name)
         expected = s["expected"]
         old = (
             f"<td>{_outcome(before['sample_outcomes'].get(name), expected)}</td>"

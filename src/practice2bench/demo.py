@@ -16,7 +16,8 @@ from practice2bench.taskpack.storage import bundled_path, load_yaml, write_yaml
 
 # These are the only executable example files trusted by this distribution.
 _TRAVEL_CHECKS = {
-    "expense_rules.py": "eae164df7f38f14d9e9af3a2bab9b607d1db746202bcbb900203901b8a01fa0b",
+    "expense_rules.py": "887066a15d02f27ebc049de066f04edba5ad1951ba63c0c31dd384007755c0d2",
+    "format.py": "42472230de02c0e65705b58923e6ed53326c2d0b1bbabdeca7dd790c10476490",
     "group.py": "58001e4895272c26fd23482f6a094af6a7d4d6e56b98c94b02a7b865c38aafb3",
     "lodging.py": "8015d0faf09c8d26ee5b99bb33faf2bfe85b035c2f81ad6451fa6e68f22232ed",
     "meal.py": "ebf5d5ec0ae6ae4f6bf15d753f2b328cc4b6b2d33191f7f64bc44a37d97cc391",

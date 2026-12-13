@@ -165,6 +165,7 @@ def author(out):
     rules = yaml.safe_load((source / "p2b/criteria.yaml").read_bytes())
     topics = {
         "total": "总额|汇总|总计|合计|total",
+        "format": "格式|表格|列名|format",
         "lodging": "住宿|城市上限|lodging",
         "meal": "餐费|餐补|meal",
         "invoice": "无票|发票|补票|invoice",
@@ -201,7 +202,7 @@ def author(out):
         save(origins, value)
     shutil.copyfile(source / "p2b/fake-judge.json", task / "p2b/fake-judge.json")
     result = cli("pack", "validate", task)
-    assert result["scoring_eligible"] and result["criteria_count"] == 6
+    assert result["scoring_eligible"] and result["criteria_count"] == 7
     save(out / "validation.json", result)
     save(out / "calibration.json", cli("pack", "calibrate", task, "--judge", "fake"))
     print(
@@ -265,7 +266,7 @@ def experiment(out, temp):
     (out / "report.md").write_bytes(md)
     assert report["tasks"][0]["ab"]["conclusion"] == "inconclusive"
     coverage = report["tasks"][0]["boundary_coverage"][0]
-    assert len(coverage["criteria"]) == 6
+    assert len(coverage["criteria"]) == 7
     info = []
     for i, attempt in enumerate(result["runs"]):
         model = MODELS[i % 2]
@@ -289,7 +290,7 @@ def experiment(out, temp):
         )
         assert meta["actual_model"].removeprefix("local/") == model["model"]
         assert verdict["outcome"] in ("pass", "valid_fail", "undecidable")
-        assert len(verdict["criteria"]) == 6 and not verdict["errors"]
+        assert len(verdict["criteria"]) == 7 and not verdict["errors"]
         assert len(verdict["data_flow_plan"]["requests"]) == 2
         assert verdict["data_flow_plan"]["service"].removesuffix("/v1") == endpoint(
             judge

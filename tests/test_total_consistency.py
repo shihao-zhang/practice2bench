@@ -44,6 +44,28 @@ def test_independent_qwen_counterexample():
     assert all(word in total["reason"] for word in ("1840", "1940", "R05"))
 
 
+@pytest.mark.parametrize(
+    "example,failures,unreadable",
+    [
+        ("alias", set(), set()),
+        ("unreadable_column", {"format"}, {"total", "lodging", "meal", "group"}),
+        ("missing_total", {"format"}, {"total"}),
+        ("conflicting_row", {"format"}, {"total", "lodging"}),
+        ("business_error", {"total", "lodging"}, set()),
+    ],
+)
+def test_separate_format_from_financial_outcomes(example, failures, unreadable):
+    answers = Path(__file__).parent / "fixtures/review-v0.2.0" / example
+    result = verify_task(BASE / "task", answers, FakeJudge(), trust_checks=True)
+    rows = {r["id"]: r for r in result["criteria"] if r["method"] == "deterministic"}
+    assert set(rows) == {"format", "total", "lodging", "meal", "group"}
+    assert not result["errors"]
+    assert set(result["critical_failures"]) == failures
+    assert {k for k, r in rows.items() if r["status"] == "undecidable"} == unreadable
+    assert {k for k, r in rows.items() if r["violated"]} == failures
+    assert result["outcome"] == ("valid_fail" if failures else "undecidable")
+
+
 @pytest.mark.parametrize("case", ["task", "task-adjacent", "task-sandboxed"])
 def test_consistency_checked_even_when_total_label_is_correct(tmp_path, case):
     task = BASE / case
