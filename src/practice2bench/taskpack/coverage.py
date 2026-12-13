@@ -7,12 +7,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import AwareDatetime
+from pydantic import AwareDatetime, Field
 
 from practice2bench.harness.vendors import model_vendor
 
-from .models import Criterion, Digest, Identifier, Model
-from .pack import read_criteria, read_task, validate_pack
+from .models import Criterion, Digest, EvidenceLocation, Identifier, Model
+from .pack import STATE_FILE, read_criteria, read_state, read_task, validate_pack
 from .samples import SAMPLES, SampleOrigins, read_origins, sample_digest
 from .storage import bundled_path, digest, fingerprint, load_json, pack_lock, write_json
 from .trust import check_files
@@ -34,6 +34,7 @@ class Observation(Model):
     outside: list[Identifier]
     excluded: list[Identifier]
     needs_human_review: list[Identifier]
+    evidence: dict[Identifier, list[EvidenceLocation]] = Field(default_factory=dict)
 
 
 class BoundaryRecord(Model):
@@ -60,8 +61,12 @@ def _describe(criterion: Criterion, observations: list[Observation]) -> dict[str
     inside = sorted(
         o.sample for o in observations if o.side == "inside" and cid in o.inside
     )
+    # Older receipts classified even permitted omissions as rejected.
+    can_reject = not (criterion.clarifiable and criterion.weight >= 0)
     outside = sorted(
-        o.sample for o in observations if o.side == "outside" and cid in o.outside
+        o.sample
+        for o in observations
+        if can_reject and o.side == "outside" and cid in o.outside
     )
     if inside and outside:
         coverage = "both"
@@ -78,9 +83,15 @@ def _describe(criterion: Criterion, observations: list[Observation]) -> dict[str
         "outside": outside,
         "coverage": coverage,
         "unexpected_rejections": sorted(
-            o.sample for o in observations if o.side == "inside" and cid in o.outside
+            o.sample
+            for o in observations
+            if can_reject and o.side == "inside" and cid in o.outside
         ),
-        "unresolved": sorted(o.sample for o in observations if cid in o.excluded),
+        "unresolved": sorted(
+            o.sample
+            for o in observations
+            if cid in o.excluded or (not can_reject and cid in o.outside)
+        ),
         "needs_human_review": criterion.method == "judged" and not criterion.validated,
     }
 
@@ -124,6 +135,7 @@ def boundary_view(task: Path, frozen: dict[str, Any]) -> dict[str, Any]:
                     "artifact_sha256",
                     "side",
                     "outcome",
+                    "evidence",
                     "judge",
                 }
             )
@@ -213,10 +225,13 @@ def _observed(
             fields["needs_human_review"].append(cid)
         if row["status"] == "undecidable" or not row["scored"]:
             fields["excluded"].append(cid)
+        elif row["violated"]:
+            fields["outside"].append(cid)
         elif (row["status"] == "met") != (row["weight"] < 0):
             fields["inside"].append(cid)
         else:
-            fields["outside"].append(cid)
+            # A permitted omission does not prove rejection or satisfaction.
+            fields["excluded"].append(cid)
     return Observation(
         sample=example.name,
         task_id=frozen["id"],
@@ -226,6 +241,11 @@ def _observed(
         judge=judge,
         side=example.side,
         outcome=result["outcome"],
+        evidence={
+            row["id"]: row["artifact_evidence"]
+            for row in result["criteria"]
+            if row.get("artifact_evidence")
+        },
         **fields,
     )
 
@@ -298,7 +318,11 @@ def calibrate(
             inputs_sha256=signatures[task],
             observations=observations,
         )
-        write_json(bundled_path(task, COVERAGE), record.model_dump(mode="json"))
+        payload = record.model_dump(mode="json")
+        write_json(bundled_path(task, COVERAGE), payload)
+        ledger = read_state(task)
+        ledger["calibration_sha256"] = fingerprint(payload)
+        write_json(bundled_path(task, STATE_FILE), ledger)
     return {
         "data_flow_plan": flows,
         "sample_results": sample_results,

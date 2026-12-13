@@ -1,5 +1,39 @@
 {
   "$defs": {
+    "EvidenceLocation": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "File",
+          "type": "string"
+        },
+        "first_line": {
+          "minimum": 1,
+          "title": "First Line",
+          "type": "integer"
+        },
+        "last_line": {
+          "minimum": 1,
+          "title": "Last Line",
+          "type": "integer"
+        },
+        "quote_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Quote Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "first_line",
+        "last_line",
+        "quote_sha256"
+      ],
+      "title": "EvidenceLocation",
+      "type": "object"
+    },
     "Observation": {
       "additionalProperties": false,
       "properties": {
@@ -82,6 +116,18 @@
           },
           "title": "Needs Human Review",
           "type": "array"
+        },
+        "evidence": {
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$": {
+              "items": {
+                "$ref": "#/$defs/EvidenceLocation"
+              },
+              "type": "array"
+            }
+          },
+          "title": "Evidence",
+          "type": "object"
         }
       },
       "required": [

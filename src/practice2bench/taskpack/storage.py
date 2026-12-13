@@ -8,7 +8,7 @@ import os
 import re
 import stat
 import sys
-import tempfile
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -94,16 +94,17 @@ def load_json(path: Path) -> Any:
 
 def write_text(path: Path, data: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
-        pending = Path(stream.name)
-        try:
-            stream.write(data.encode("utf-8"))
-            stream.flush()
-        except BaseException:
-            stream.close()
-            pending.unlink(missing_ok=True)
-            raise
+    # Windows can report a denied create as a name collision in tempfile.
+    # Make a single exclusive attempt so a read-only state directory fails fast.
+    pending = path.parent / ("." + uuid.uuid4().hex + ".tmp")
+    fd = os.open(
+        pending,
+        os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0),
+        0o600,
+    )
     try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data.encode("utf-8"))
         os.replace(pending, path)
     finally:
         pending.unlink(missing_ok=True)

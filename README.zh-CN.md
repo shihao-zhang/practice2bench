@@ -1,12 +1,36 @@
 # practice2bench
 
-**实验版本 v0.2.0 · Python 3.11+ · MIT**
+**[v0.3.0 稳定版](https://github.com/shihao-zhang/practice2bench/releases/tag/v0.3.0) · Python 3.11+ · MIT**
 
-换了模型，或者改了 Agent 的指令和工具，它还能按你的工作标准交付吗？`p2b` 从你点名的一次纠错或成功避错开始，把当时的对话、材料和判断依据做成一道可以重跑的回归题。例如在差旅报销题里，少一张发票时，把那笔支出单列为待补也可以得分。
+把工作里一次需要专业判断的决定做成一道能试做、能复核、能返修的题。专家可以带着机构委托、几份材料或一段 Agent 会话开始。出题助手负责整理材料、追问依据和准备对照答卷。专家决定哪些做法合格，机构按原有流程选题、审核和收录。
 
-[English](README.en.md) · [网页评审入口](docs/review.md) · [设计与决策](docs/design-v2.md) · [M2 任务卡](docs/tasks/M2.md) · [发行验收记录](docs/release-v0.2.0.md)
+[English](README.en.md) · [专家第一题](docs/expert.md) · [发布与验收](docs/release-v0.3.0.md) · [M3 任务卡](docs/tasks/M3.md) · [v0.2.0 评审](docs/review.md)
 
-## 一道题怎样从工作现场走到回归报告
+## 先审一道题
+
+一张返修单在 16:00 刚好通过复验，另一张更早通过却被重新打开。交接时该算几张？先自己判断，再看检查器有没有错拒一份只改变行序的正确答卷。
+
+安装 [uv](https://docs.astral.sh/uv/) 和 Git 后在新目录运行。首次安装需要下载依赖，演练本身离线运行，无需模型账号。
+
+~~~sh
+git clone --branch v0.3.0 --depth 1 https://github.com/shihao-zhang/practice2bench.git
+cd practice2bench
+uv run --locked p2b author demo --out runs/first-task
+~~~
+
+打开 `runs/first-task/review.html`，读完题面和材料再展开复核记录。页面含访谈与答案，只供出题人查看。`solver/` 是试做材料，`reviewer/` 另含判据与样本，两者都是待复核草稿。重复演练请省略 `--out` 或另选新目录。
+
+全部材料和访谈都是合成的，判断式评分使用预录结果。示例能检验命题流程。专家是否更省时、题目在同等预算下能否区分前沿模型，还需实际试点。
+
+## 从自己的委托开始
+
+在安装了 p2b 的环境中，给能调用终端的出题 Agent 这段话，并提供一份已获准使用的工作说明。
+
+> 请先运行 `p2b author guide`，按里面的方法陪我出第一道题。先用业务语言复述谁委托我做什么、谁用结果、要做哪个决定。每次只问一个会改变判断的问题。等我确认后再写题。不要自动上传、批准或扫描其他项目。
+
+在源码目录用 `uv run --locked p2b` 代替 `p2b`。可从委托直接起步，也可指定一组项目材料让助手找出值得讨论的工作。选用历史会话时由你指定来源。先给参考解和先做独立试答两种顺序都可用。[出题指南](docs/expert.md) · [预检与交接](docs/submission.md) · [安装与升级](docs/release-v0.3.0.md)
+
+## 同一套判据也能用来做回归测试
 
 ![专家与出题 Agent 访谈，p2b CLI 校验题包、调度被测 Agent 与 judge，并在本地记录结果。](docs/images/architecture.png)
 
@@ -14,19 +38,17 @@
 
 专家先确认仅凭当时材料就能作答，再说明哪些要求必须满足。出题 Agent 据此起草判据，之后才揭开候选终稿。CLI 核对判据引用的原文，用错答和不同的合理答案检验评分边界。作答和判分通过外部 harness 调用，CLI 不内置模型 SDK。运行前可用 `--plan` 查看各方会收到什么。
 
-[配套设计文章](https://zyxooo.com/practice2bench/)解释了为什么按这个顺序出题，文末的试用示例基于 v0.1.0。[本版验收记录](docs/release-v0.2.0.md)使用合成案例验证流程。一次盲访谈要花多久、判据能否保留专家的判断、报告是否影响保留或回滚配置的决定，仍需用真实工作检验。
+[配套设计文章](https://zyxooo.com/practice2bench/)解释了为什么按这个顺序出题，文末的试用示例基于 v0.1.0。[v0.2.0 验收记录](docs/release-v0.2.0.md)使用合成案例验证流程。一次盲访谈要花多久、判据能否保留专家的判断、报告是否影响保留或回滚配置的决定，仍需用真实工作检验。
 
-## 五分钟离线示例
+## 复现差旅回归题
 
-安装 Git 和 uv 后，在新目录运行以下命令。首次安装会下载 Python 依赖。离线重放使用仓库内的合成会话、报销制度、模拟访谈与预录判分，可在没有模型账号时使用。[uv 安装说明](https://docs.astral.sh/uv/)
+在上面的源码目录运行另一个离线示例。
 
 ~~~sh
-git clone --branch v0.2.0 --depth 1 https://github.com/shihao-zhang/practice2bench.git
-cd practice2bench
 uv run --locked p2b demo --offline --out runs/replay
 ~~~
 
-重放导入 15 条日志记录，选取一次报销误判，生成含 6 条判据的题包 `runs/replay/task`。里面的 `p2b/interview.md` 解释出题依据，`p2b/samples/` 保存对照。再次运行时选一个新的 `--out` 目录。省略 `--out` 时自动在 `runs/` 下新建目录。独立安装 CLI 可用 `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.2.0"`。示例命令从源码仓库根目录执行。
+重放导入 15 条日志记录，选取一次报销误判，生成含 6 条判据的题包 `runs/replay/task`。里面的 `p2b/interview.md` 解释出题依据，`p2b/samples/` 保存对照。再次运行时选一个新的 `--out` 目录。省略 `--out` 时自动在 `runs/` 下新建目录。独立安装 CLI 可用 `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.3.0"`。示例命令从源码仓库根目录执行。
 
 | 样本 | 预期结果 | 可以复核的判断 |
 | --- | --- | --- |
@@ -47,10 +69,10 @@ uv run --locked p2b episode show runs/episode.json
 uv run --locked p2b slice runs/episode.json --t0 8 --t1 9 --materials examples/travel-expense/materials --final examples/travel-expense/final --test-point full_delivery --out runs/slice
 uv run --locked p2b slice attest runs/slice
 uv run --locked p2b pack init runs/slice --id expense-01 --family expense --out bench/expense-01
-uv run --locked p2b author context bench/expense-01 --include-materials --recipient "my authoring Agent" --plan
+uv run --locked p2b author context bench/expense-01 --interview --include-materials --recipient "my authoring Agent" --plan
 ~~~
 
-A 将最后一条命令的 `--plan` 换成 `--json`，把输出与 Skill 的开场提示交给全新的会话 B。B 在没有文件工具的环境中访谈专家并起草判据。A 对 B 的揭开前记录执行 `p2b author audit-transcript TASK TRANSCRIPT`，再揭开候选终稿、核对每项依据、准备对照并校验题包。材料不全的题进入经验档案。访谈日志和真实题库留在私有目录。[八步出题 Skill](skills/p2b-author/SKILL.md) · [命令与判据格式](docs/authoring.md)
+A 将最后一条命令的 `--plan` 换成 `--json`，将含开场提示的访谈包交给全新的会话 B。B 在没有文件工具的环境中访谈专家并起草判据。A 对 B 的揭开前记录执行 `p2b author audit-transcript TASK TRANSCRIPT`，再揭开候选终稿、核对每项依据、准备对照并校验题包。材料不全的题进入经验档案。访谈日志和真实题库留在私有目录。[出题 Skill](skills/p2b-author/SKILL.md) · [命令与判据格式](docs/authoring.md)
 
 ## 四家 harness 与两种题
 
@@ -108,4 +130,4 @@ uv run --locked p2b report runs/comparison --format md
 
 judge 必须来自与全部被测模型不同的厂商。遇到同厂商、未锁定模型或厂商未知时，照常执行确定性检查，需要 judge 的判据标为 `undecidable` 并写明原因。`verify` 可读取产物旁的运行记录，或通过 `--combo` 显式声明来源。保持真实会话、题包、快照和运行记录私有。
 
-`--agent`、`--config`、`p2b config snapshot` 与 `p2b config restore` 在 v0.2 中仍可用并显示迁移提示，计划在 v0.3.0 移除。分别改用 `--harness`、`--combo`、`p2b snapshot` 与 `p2b restore`。旧题包和旧运行记录仍可读取。[合成示例](examples/travel-expense/README.md) · [变更记录](CHANGELOG.md)
+`--agent`、`--config`、`p2b config snapshot` 与 `p2b config restore` 原定在 v0.3.0 移除。为兼容旧工作流，本版继续保留这些别名并显示迁移提示。分别改用 `--harness`、`--combo`、`p2b snapshot` 与 `p2b restore`。旧题包和旧运行记录仍可读取。[合成示例](examples/travel-expense/README.md) · [变更记录](CHANGELOG.md)

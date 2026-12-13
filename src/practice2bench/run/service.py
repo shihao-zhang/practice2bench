@@ -171,6 +171,20 @@ class Inputs:
             payload["deliverables"] = self.deliverables
         if self.task.get("tools") == "sandboxed":
             workspace.workspace_prompt(payload, self.deliverables)
+        if self.task["test_point"] == "first_decision":
+            payload["test_point"] = "first_decision"
+            request = (
+                "State the first decision and its reason only. If a critical fact is "
+                "missing, asking a precise question and stopping is an acceptable "
+                "response. Do not carry out subsequent actions or fabricate a final result. "
+            )
+            if self.task.get("tools") == "sandboxed":
+                request += "Use the workspace tools to read the inputs and save this decision with write_file at the named deliverable paths."
+            elif self.deliverables == [DEFAULT_DOCUMENT]:
+                request += "Return the decision as Markdown in the document field."
+            else:
+                request += "Use the listed deliverable filenames as JSON keys for your response."
+            payload["request"] = request
         return canonical(payload)
 
     def plan(self) -> dict[str, Any]:
@@ -184,6 +198,13 @@ class Inputs:
                 for name, data in sorted(files.items())
             ]
 
+        profile = {
+            "harness": self.combo.harness,
+            "runtime": {k: v for k, v in self.runtime.items() if k != "model"},
+            "agent_version": self.manifest["agent_version"],
+            "contract": self.manifest["runner_contract"],
+            "instructions": list(self.configuration.items()),
+        }
         return {
             "role": "SUT",
             "agent": self.combo.harness,
@@ -197,16 +218,9 @@ class Inputs:
             "runtime": self.runtime,
             "config_sha256": self.manifest["config_sha256"],
             "effective_config_sha256": digest(
-                canonical(
-                    {
-                        "harness": self.combo.harness,
-                        "runtime": self.runtime,
-                        "agent_version": self.manifest["agent_version"],
-                        "contract": self.manifest["runner_contract"],
-                        "instructions": list(self.configuration.items()),
-                    }
-                )
+                canonical({**profile, "runtime": self.runtime})
             ),
+            "non_model_sha256": digest(canonical(profile)),
             "configuration_inventory_only": [
                 {"scope": item["scope"], "path": item["path"]}
                 for item in self.manifest["files"]
@@ -435,6 +449,14 @@ def run_combos(
                     )
                 )
             plan["grading"] = planned_judging(task, grader)
+            plan["non_model_sha256"] = digest(
+                canonical(
+                    {
+                        "profile": plan["non_model_sha256"],
+                        "tool_policy": plan["tool_policy"],
+                    }
+                )
+            )
             plans.append(plan)
         phase = "aa" if len(combos) == 1 else "ab"
         total = count * len(combos)
@@ -485,6 +507,8 @@ def run_combos(
                     timeout_seconds=timeout,
                     budget_seconds=budget,
                     rubric_revision=validated["revision_sha256"],
+                    interview_audit=validated["interview_audit"],
+                    non_model_sha256=plans[index]["non_model_sha256"],
                     boundary_coverage=coverage,
                     data_flow_plan=plans[index],
                     effective_config_sha256=plans[index]["effective_config_sha256"],
@@ -568,7 +592,7 @@ def _execute(
                     case.deliverables,
                 )
                 invocation = delivery.invocation
-                _save_delivery(artifacts, list(delivery.files), delivery.files)
+                _save_delivery(artifacts, case.deliverables, delivery.files)
             else:
                 data = runner.deliver(case.prompt(), work, case.runtime, remaining)
                 _save_delivery(artifacts, case.deliverables, data)

@@ -6,11 +6,71 @@ import argparse
 from pathlib import Path
 from typing import Any
 
+from practice2bench.resources import resource
+
 from .author import author_context, reveal
 from .coverage import calibrate
+from .handoff import export_pack, inspect_export
 from .pack import init_pack, validate_pack
+from .preflight import preflight, review_submission
 from .review import resolve_task
 from .transcript import audit_transcript
+from .work import author_status, confirm_work, prepare_work
+
+
+def _guide(args: argparse.Namespace) -> dict[str, Any] | str:
+    if args.schema:
+        from .models import WorkBrief, criteria_schema
+        from .submission import Rationale
+
+        if args.schema == "rationale":
+            return Rationale.model_json_schema()
+
+        return (
+            WorkBrief.model_json_schema()
+            if args.schema == "brief"
+            else criteria_schema.json_schema()
+        )
+    name = (
+        "examples/repair-handoff/brief.yaml"
+        if args.example
+        else "skills/p2b-author/SKILL.md"
+    )
+    text = resource(name).read_text(encoding="utf-8")
+    return {"resource": name, "text": text} if args.json else text
+
+
+def _prepare(args: argparse.Namespace) -> dict[str, Any]:
+    return prepare_work(
+        args.brief,
+        args.materials,
+        args.out,
+        episodes=args.episode,
+        final=args.final,
+        plan=args.plan,
+    )
+
+
+def _confirm(args: argparse.Namespace) -> dict[str, Any]:
+    return confirm_work(args.work, args.out, args.digest, args.note)
+
+
+def _status(args: argparse.Namespace) -> dict[str, Any]:
+    return author_status(args.folder)
+
+
+def _demo(args: argparse.Namespace) -> dict[str, Any] | str:
+    from practice2bench.author_demo import demo
+
+    result = demo(args.out)
+    if args.json:
+        return result
+    return (
+        "合成演练已完成 · 等待人工复核\n"
+        "修订后，参考解和另一种合理做法都通过了，错误答卷仍被拒绝。\n"
+        f"请打开本机审题页 {result['html']}\n"
+        "仅离线重放，未调用模型、批准或提交题目。"
+    )
 
 
 def _init(args: argparse.Namespace) -> dict[str, Any]:
@@ -27,6 +87,7 @@ def _context(args: argparse.Namespace) -> dict[str, Any]:
         plan=args.plan,
         recipient=args.recipient,
         include_materials=args.include_materials,
+        interview=args.interview,
     )
 
 
@@ -53,6 +114,37 @@ def _calibrate(args: argparse.Namespace) -> dict[str, Any]:
 
 def _review(args: argparse.Namespace) -> dict[str, Any]:
     return resolve_task(args.task_dir, args.resolve)
+
+
+def _preflight(args: argparse.Namespace) -> dict[str, Any]:
+    report = preflight(args.task_dir)
+    if args.html is not None:
+        from .review_page import save_report
+
+        save_report(args.task_dir, report, args.html)
+        report["html"] = str(args.html)
+    return report
+
+
+def _submission(args: argparse.Namespace) -> dict[str, Any]:
+    return review_submission(
+        args.task_dir, args.decision, args.digest, args.note, args.criterion
+    )
+
+
+def _export(args: argparse.Namespace) -> dict[str, Any]:
+    return export_pack(
+        args.task_dir,
+        args.out,
+        args.audience,
+        draft=args.draft,
+        plan=args.plan,
+        expected=args.digest,
+    )
+
+
+def _inspect(args: argparse.Namespace) -> dict[str, Any]:
+    return inspect_export(args.directory, args.digest)
 
 
 def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -105,6 +197,67 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
         help="Which adjacent sample to assess",
     )
     sample_check.set_defaults(handler=_calibrate)
+    pre = actions.add_parser(
+        "preflight",
+        help="Review a frozen task and existing evidence without running any checks",
+    )
+    pre.add_argument("task_dir", type=Path)
+    pre.add_argument(
+        "--html",
+        type=Path,
+        help="Write a new private Chinese review page outside the task",
+    )
+    pre.set_defaults(handler=_preflight)
+    review = actions.add_parser(
+        "review", help="Record an explicit human decision on a preflight digest"
+    )
+    review.add_argument("task_dir", type=Path)
+    review.add_argument(
+        "--decision", required=True, choices=("return", "revise", "approve")
+    )
+    review.add_argument(
+        "--digest", required=True, help="Digest from the reviewed preflight"
+    )
+    review.add_argument(
+        "--note",
+        required=True,
+        help="Human decision or author's response, kept private",
+    )
+    review.add_argument(
+        "--criterion", help="Optional criterion ID the decision concerns"
+    )
+    review.set_defaults(handler=_submission)
+    export = actions.add_parser(
+        "export", help="Prepare one local solver or reviewer directory"
+    )
+    export.add_argument("task_dir", type=Path)
+    export.add_argument("--audience", choices=("solver", "reviewer"), required=True)
+    export.add_argument(
+        "--draft",
+        action="store_true",
+        help="Produce an explicitly unapproved trial or review copy",
+    )
+    export.add_argument(
+        "--out", type=Path, required=True, help="New directory outside the task"
+    )
+    export.add_argument(
+        "--plan",
+        action="store_true",
+        help="Preview the complete file list and hashes without writing",
+    )
+    export.add_argument(
+        "--digest", help="Require the manifest SHA-256 returned by --plan"
+    )
+    export.set_defaults(handler=_export)
+    inspect = actions.add_parser(
+        "inspect", help="Check a local handoff against its manifest without running it"
+    )
+    inspect.add_argument("directory", type=Path)
+    inspect.add_argument(
+        "--digest",
+        help="Expected manifest SHA-256 from a separately obtained plan or receipt",
+    )
+    inspect.set_defaults(handler=_inspect)
     task = subparsers.add_parser(
         "task", help="Record an expert's decision on a suspect task"
     )
@@ -118,10 +271,81 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     review.set_defaults(handler=_review)
     author = subparsers.add_parser("author", help="Conduct a blind expert interview")
     actions = author.add_subparsers(required=True, dest="author_command")
+    demo = actions.add_parser(
+        "demo", help="Replay one entirely synthetic review and revision offline"
+    )
+    demo.add_argument(
+        "--out",
+        type=Path,
+        help="New local directory, defaults to a fresh run under runs/",
+    )
+    demo.set_defaults(handler=_demo)
+    guide = actions.add_parser(
+        "guide", help="Print the authoring Skill, a synthetic brief or a JSON schema"
+    )
+    guide_mode = guide.add_mutually_exclusive_group()
+    guide_mode.add_argument(
+        "--example", action="store_true", help="Print a complete synthetic brief"
+    )
+    guide_mode.add_argument(
+        "--schema",
+        choices=("brief", "criteria", "rationale"),
+        help="Print an authoring schema",
+    )
+    guide.set_defaults(handler=_guide)
+    prepare = actions.add_parser(
+        "prepare", help="Stage an assignment from explicitly named materials"
+    )
+    prepare.add_argument("brief", type=Path, help="Work brief in YAML or JSON")
+    prepare.add_argument(
+        "--materials", type=Path, required=True, help="Root for named UTF-8 inputs"
+    )
+    prepare.add_argument(
+        "--episode",
+        type=Path,
+        action="append",
+        default=[],
+        help="Optional imported Episode (digest only, repeatable)",
+    )
+    prepare.add_argument("--final", type=Path, help="Private candidate directory")
+    prepare.add_argument(
+        "--out", type=Path, required=True, help="Fresh private work directory"
+    )
+    prepare.add_argument(
+        "--plan",
+        action="store_true",
+        help="Inspect the local inventory without writing",
+    )
+    prepare.set_defaults(handler=_prepare)
+    confirm = actions.add_parser(
+        "confirm",
+        help="Record the expert's confirmation of the work and its answerability",
+    )
+    confirm.add_argument("work", type=Path)
+    confirm.add_argument("--digest", required=True, help="Digest of the reviewed work")
+    confirm.add_argument(
+        "--note",
+        required=True,
+        help="Expert's explicit confirmation of the domain decision and materials",
+    )
+    confirm.add_argument(
+        "--out", required=True, type=Path, help="Fresh private task directory"
+    )
+    confirm.set_defaults(handler=_confirm)
+    status = actions.add_parser(
+        "status", help="Resume a work brief or task without opening its solution"
+    )
+    status.add_argument("folder", type=Path)
+    status.set_defaults(handler=_status)
     context = actions.add_parser(
         "context", help="Show the material available at this interview stage"
     )
     context.add_argument("task_dir", type=Path)
+    context.add_argument(
+        "--interview",
+        action="store_true",
+        help="Blind handoff with interview prompts, omitting evaluated answers and later events",
+    )
     context.add_argument(
         "--include-materials",
         action="store_true",

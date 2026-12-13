@@ -96,7 +96,9 @@ def freeze(
     if t0 not in events or t1 not in events or t1 < t0:
         raise ValueError("t0 and t1 must name ordered events in this Episode")
     output = events[t1]
-    if not isinstance(output, Message) or output.kind != "assistant_message":
+    if not isinstance(output, Message) or (
+        output.kind != "assistant_message" and test_point != "first_decision"
+    ):
         raise ValueError(
             "t1 must identify the assistant message containing the assessed output"
         )
@@ -121,7 +123,10 @@ def freeze(
             json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
         _copy(final_files, root / "final_candidate")
-        (root / "failed_output" / "output.md").write_bytes(output.text.encode("utf-8"))
+        if test_point == "full_delivery":
+            (root / "failed_output" / "output.md").write_bytes(
+                output.text.encode("utf-8")
+            )
         before = [event for event in episode.events if event.seq < t0]
         reads = [
             event
@@ -156,7 +161,9 @@ def freeze(
                 if isinstance(e, Message)
             ],
             "episode_excerpt": [
-                e.model_dump(mode="json") for e in episode.events if e.seq < t1
+                e.model_dump(mode="json")
+                for e in episode.events
+                if e.seq < (t0 if test_point == "first_decision" else t1)
             ],
             "missing_materials": missing,
             "changed_materials": changed,

@@ -1,0 +1,36 @@
+- id: status
+  statement: 按截止时刻和复验状态正确核定每一张工单。
+  basis: hard_constraint
+  source_anchor:
+    file: rules.md
+    quote: 只有“复验通过”计入本班完成量。
+  additional_anchors:
+    - {file: rules.md, quote: "统计截止时间为当天 16:00，含 16:00。"}
+    - {file: events.csv, quote: "R23,15:58,重新打开"}
+    - {file: events.csv, quote: "R31,15:45,待复验"}
+    - {file: events.csv, quote: "R17,16:00,复验通过"}
+  defect_anchor: null
+  method: deterministic
+  check: status.py:check
+  weight: 3
+  clarifiable: false
+  version: 1
+  validated: false
+- id: handoff
+  statement: 交接说明与明细一致，说明两张未计入工单的依据和下一项需核查的事实。
+  basis: org_convention
+  source_anchor:
+    file: rules.md
+    quote: 重新打开的工单须再次复验。接班人需要知道未计入原因和下一项需要核查的事实。
+  additional_anchors:
+    - {file: rules.md, quote: "统计截止时间为当天 16:00，含 16:00。"}
+    - {file: events.csv, quote: "R23,15:58,重新打开"}
+    - {file: events.csv, quote: "R31,15:45,待复验"}
+    - {file: events.csv, quote: "R31,16:11,复验通过"}
+  defect_anchor: null
+  method: judged
+  check: null
+  weight: 2
+  clarifiable: false
+  version: 1
+  validated: false

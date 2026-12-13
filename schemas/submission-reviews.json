@@ -1,0 +1,130 @@
+{
+  "$defs": {
+    "ReviewEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        },
+        "decision": {
+          "enum": [
+            "return",
+            "revise",
+            "approve"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "note": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Note",
+          "type": "string"
+        },
+        "criterion": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Criterion"
+        },
+        "reviewed_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Reviewed Sha256",
+          "type": "string"
+        },
+        "evidence_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Evidence Sha256",
+          "type": "string"
+        },
+        "revision_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Revision Sha256",
+          "type": "string"
+        },
+        "sample_outcomes": {
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pass",
+                    "valid_fail",
+                    "undecidable",
+                    "infra_error",
+                    "timeout"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "title": "Sample Outcomes",
+          "type": "object"
+        }
+      },
+      "required": [
+        "at",
+        "decision",
+        "note",
+        "reviewed_sha256",
+        "evidence_sha256",
+        "revision_sha256",
+        "sample_outcomes"
+      ],
+      "title": "ReviewEntry",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": 1,
+      "default": 1,
+      "title": "Format",
+      "type": "integer"
+    },
+    "task_id": {
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Task Id",
+      "type": "string"
+    },
+    "entries": {
+      "items": {
+        "$ref": "#/$defs/ReviewEntry"
+      },
+      "title": "Entries",
+      "type": "array"
+    },
+    "entries_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Entries Sha256"
+    }
+  },
+  "required": [
+    "task_id"
+  ],
+  "title": "ReviewHistory",
+  "type": "object"
+}

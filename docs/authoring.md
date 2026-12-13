@@ -1,15 +1,37 @@
 # Authoring and freezing a task
 
+## Start with an assignment
+
+Use `p2b author guide` to read the Skill from the installed distribution. The interviewer asks about the work, one decision at a time. The authoring agent handles the files. `author guide --example` prints a synthetic brief and `author guide --schema brief` prints the input contract.
+
+From a checkout, try these commands with a new output directory.
+
+~~~sh
+p2b author prepare examples/repair-handoff/brief.yaml --materials examples/repair-handoff/materials --final examples/repair-handoff/answers/should_pass --out bench/work --plan
+p2b author prepare examples/repair-handoff/brief.yaml --materials examples/repair-handoff/materials --final examples/repair-handoff/answers/should_pass --out bench/work --json
+p2b author status bench/work --json
+~~~
+
+Choose a single work objective, role, recipient, list of deliverables and evidence. Each file in the brief has an origin (`original`, `adapted`, or `constructed`) and a note. The CLI copies only named UTF-8 inputs. Private assumptions, source notes and unresolved questions stay with the author. Include every condition needed to solve the task in the visible instruction or materials. Repeat `--episode EPISODE` for selected imported records. These contribute source fingerprints only. A candidate directory is optional. Retain it and the private staged work until reveal.
+
+Resolve author-side questions before confirmation. With explicit confirmation from the expert, pass the digest from the reviewed brief to `p2b author confirm WORK --digest DIGEST --note NOTE --out TASK`. A new task is created with a reconstructed source and no invented historical failure. Changing the confirmed instruction or delivery contract requires a fresh brief. Resume with `p2b author status TASK`.
+
+Use `p2b author context TASK --interview --include-materials --recipient SERVICE --plan` before exporting the same bundle with `--json` in place of `--plan`. Only the neutral instruction, prior conversation, declared visible materials, delivery contract and interview prompt go to the fresh interviewer. Keep file tools disabled. Save the draft criteria and the interview. Run the transcript audit before closing the interview with `author reveal`, including when there is no candidate. Then validate and calibrate as described below.
+
+## Reproduce an incident
+
+`episode show EPISODE --timeline` lists event numbers, kinds, file operations and times. Add `--preview-chars 80` for local excerpts including message text and file paths. For `first_decision`, select the start of the decision as t₀ and the assistant response or expert intervention as t₁. The interview excludes the subsequent resolution. The runner explicitly asks for the first decision and permits a clarifying question followed by a pause. For `full_delivery`, t₁ must be the assistant's assessed output and the expected product is the complete delivery.
+
 Import an Episode from the selected harness, slice the chosen interval, and ask the expert to attest that the frozen material suffices. The authoring Skill walks through these decisions. [Expert interview workflow](../skills/p2b-author/SKILL.md)
 
 ```sh
 p2b slice attest slice
 p2b pack init slice --id audit-001 --family expense --out task --noted-at 2026-12-01T09:00:00+08:00
-p2b author context task --include-materials --plan --recipient "my authoring Agent"
-p2b author context task --include-materials --json --recipient "my authoring Agent"
+p2b author context task --interview --include-materials --plan --recipient "my authoring Agent"
+p2b author context task --interview --include-materials --json --recipient "my authoring Agent"
 ```
 
-Session A prepares the pack and exports the context. The optional `--include-materials` adds the complete frozen UTF-8 text to the material index. Open session B in a fresh workspace with file tools disabled. Give it only the context and the opening prompt from the Skill. Ask the expert for their judgment before sharing the candidate. Keep B's transcript of the input, replies and any tool calls in private storage.
+Session A prepares the pack and exports the context. The optional `--include-materials` adds the complete frozen UTF-8 text to the material index. Open session B in a fresh workspace with file tools disabled. Give it only the interview bundle, which includes its own opening prompt. Ask the expert for their judgment before sharing the candidate. Keep B's transcript of the input, replies and any tool calls in private storage. See the [review and export procedure](submission.md) for trial, revision and approval.
 
 Return B's interview and draft to A. Save `instruction.md`, `p2b/interview.md`, and `p2b/criteria.yaml`. Set the expert's decision about difficulty in `p2b/task.yaml`. Only tasks with full evidence, an explicit attestation, and `domain_judgment` are eligible for scoring. Source and defect anchors are exact, case-sensitive quotes in UTF-8 files. Their paths are relative to `environment/materials/` and `p2b/failed_output/`, respectively.
 
@@ -40,6 +62,10 @@ p2b pack validate task --json
 The audit accepts a plain UTF-8 export of the pre-reveal conversation or a Codex rollout JSONL file. Pass `--format text` or `--format jsonl` to override filename detection. For JSONL, nested message/tool strings are examined. Timestamps with UTC offsets at or after the ledger's reveal time are skipped. Undated rows are included. Export the interview before reveal when using plain text.
 
 The audit compares exact line and identifier fingerprints from the frozen candidate after excluding shared evidence. A match records `contaminated` and returns a nonzero exit status. The ledger keeps counts, the transcript digest, and timestamps. Its results concern only the text present in the export. Paraphrases, undisclosed tool reads, and incomplete records limit what a clean audit establishes. Keep the transcript private.
+
+After a match, reveal and scoring stop. Before reveal, repeat the interview in a fresh session and audit its actual transcript. After reveal, start again from the original slice. `no_comparable_fragments` means no candidate-specific fragments were available for comparison. A pack without an audit reports `not_audited`.
+
+For new local recordings, add the `prompt_sha256` from each `verify --plan --judge fake --json` request to its recorded decision. This binds the normalized deliverables, criterion version, wording and excerpts. Existing unbound recordings remain usable for their original criterion revision. A mismatched recording produces `undecidable` with `stale_recording`; review the updated inputs before recording a new decision.
 
 The working source reference lives beside the task in an ignored `.*.local.source.json` file. Keep the original slice until reveal. If the source or task moves, pass `--slice PATH` to reveal. Reveal preserves the original candidate in `solution/candidate/` and makes a working copy in `p2b/samples/should_pass/`. The expert can correct the working copy after reviewing it. Author context identifies the original by its frozen digest even when the two copies diverge. For older packs with just a passing sample, keep the original under `solution/candidate/` before editing the sample.
 

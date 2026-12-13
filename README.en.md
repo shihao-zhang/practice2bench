@@ -1,12 +1,36 @@
 # practice2bench
 
-**Experimental · v0.2.0 · Python 3.11+ · MIT**
+**[v0.3.0 stable](https://github.com/shihao-zhang/practice2bench/releases/tag/v0.3.0) · Python 3.11+ · MIT**
 
-After you switch models or change an agent’s instructions or tools, can it still do the job to your standards? With `p2b`, you pick an error you caught or prevented. The conversation, materials and reasoning available at that point become a regression task you can run again. In the travel-expense example, listing an expense as pending until its receipt arrives is one acceptable answer.
+Turn a professional decision into a task that others can attempt, review and revise. Start with a commission, a set of work documents or an explicitly selected agent session. An authoring agent prepares the files and asks about the deciding evidence. Experts define acceptable work. Institutions retain their own screening, review and acceptance process.
 
-[中文](README.md) · [Web review guide](docs/review.md) · [Design and decisions](docs/design-v2.md) · [M2 requirements](docs/tasks/M2.md) · [Release evidence](docs/release-v0.2.0.md)
+[中文](README.md) · [Authoring](docs/authoring.md) · [Release and verification](docs/release-v0.3.0.md) · [M3 requirements](docs/tasks/M3.md) · [v0.2.0 review](docs/review.md)
 
-## From a work decision to a regression report
+## Review a task offline
+
+One repair ticket passed retesting exactly at the handoff. An earlier pass on a different ticket was followed by a reopening. Which tickets count? Decide first, then see how a check accidentally rejects a good answer with a different row order.
+
+Install Git and [uv](https://docs.astral.sh/uv/). Dependency installation needs a connection. The replay itself runs offline without model accounts.
+
+~~~sh
+git clone --branch v0.3.0 --depth 1 https://github.com/shihao-zhang/practice2bench.git
+cd practice2bench
+uv run --locked p2b author demo --out runs/first-task
+~~~
+
+Open `runs/first-task/review.html` in a browser. The private, Chinese-language review sheet contains interview notes and answers. Use only `solver/` for the trial. The separate `reviewer/` copy includes the rubric and samples. Both are drafts. Omit `--out` for a fresh directory on subsequent runs.
+
+The materials and interview are synthetic. Judged criteria use recorded decisions. This exercises the workflow. Authoring time and independent evidence of differences between frontier models still require field tests.
+
+## Bring an assignment
+
+Give a terminal-capable authoring agent an authorized work brief and the following prompt.
+
+> Read `p2b author guide` and help me author my first task. Summarize the role, recipient, work and decision in plain language. Ask one consequential question at a time. Wait for my confirmation before drafting. Avoid uploading, approving or searching unrelated projects.
+
+Use `uv run --locked p2b` in a checkout. The guide is in Chinese and can be followed in the expert's language. It covers assignments with or without historical episodes, optional exploration of selected materials, and reference-first and trial-first workflows. [Review and handoff](docs/submission.md) · [Install and upgrade](docs/release-v0.3.0.md)
+
+## Reuse the rubric for regression tests
 
 ![The expert and authoring agent develop a task. The p2b CLI validates it, runs the subject and judge, and records results locally.](docs/images/architecture.png)
 
@@ -14,19 +38,17 @@ After you switch models or change an agent’s instructions or tools, can it sti
 
 The expert confirms that the original materials suffice and explains what an acceptable answer had to do. The authoring agent drafts criteria before seeing the candidate final answer. The CLI checks the cited passages and tests the rubric against errors and alternative correct answers. External harnesses run the subject and judge. The CLI contains no model SDK. Preview what each recipient will see with `--plan`.
 
-The [design article (Chinese)](https://zyxooo.com/practice2bench/) explains the interview sequence. Its closing trial notes describe v0.1.0. The [release evidence](docs/release-v0.2.0.md) exercises the workflow on synthetic cases. Real work is still needed to measure authoring time, see whether the rubric captures expert judgment, and learn whether a report changes a decision to keep or roll back a configuration.
+The [design article (Chinese)](https://zyxooo.com/practice2bench/) explains the interview sequence. Its closing trial notes describe v0.1.0. The [v0.2.0 evidence](docs/release-v0.2.0.md) exercises the workflow on synthetic cases. Real work is still needed to measure authoring time, see whether the rubric captures expert judgment, and learn whether a report changes a decision to keep or roll back a configuration.
 
-## Five-minute offline example
+## Replay the expense regression task
 
-Install Git and uv, then run the following in a new directory. Initial installation downloads Python dependencies. The offline replay uses a synthetic session, a travel policy, a simulated interview and recorded grading decisions. It works without a model account. [Install uv](https://docs.astral.sh/uv/)
+Run the original offline exercise from the same checkout.
 
 ~~~sh
-git clone --branch v0.2.0 --depth 1 https://github.com/shihao-zhang/practice2bench.git
-cd practice2bench
 uv run --locked p2b demo --offline --out runs/replay
 ~~~
 
-The replay imports 15 log records, selects an expense-review mistake and creates a six-criterion pack at `runs/replay/task`. Inspect `p2b/interview.md` for the reasoning and `p2b/samples/` for the contrasts. Choose a new `--out` directory on each replay. Omitting `--out` creates a fresh directory under `runs/`. For a standalone CLI, use `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.2.0"`. Run the example commands from the checkout root.
+The replay imports 15 log records, selects an expense-review mistake and creates a six-criterion pack at `runs/replay/task`. Inspect `p2b/interview.md` for the reasoning and `p2b/samples/` for the contrasts. Choose a new `--out` directory on each replay. Omitting `--out` creates a fresh directory under `runs/`. For a standalone CLI, use `uv tool install "git+https://github.com/shihao-zhang/practice2bench.git@v0.3.0"`. Run the example commands from the checkout root.
 
 | Sample | Expected outcome | Decision to inspect |
 | --- | --- | --- |
@@ -47,10 +69,10 @@ uv run --locked p2b episode show runs/episode.json
 uv run --locked p2b slice runs/episode.json --t0 8 --t1 9 --materials examples/travel-expense/materials --final examples/travel-expense/final --test-point full_delivery --out runs/slice
 uv run --locked p2b slice attest runs/slice
 uv run --locked p2b pack init runs/slice --id expense-01 --family expense --out bench/expense-01
-uv run --locked p2b author context bench/expense-01 --include-materials --recipient "my authoring Agent" --plan
+uv run --locked p2b author context bench/expense-01 --interview --include-materials --recipient "my authoring Agent" --plan
 ~~~
 
-A replaces `--plan` with `--json` in the last command. Give that output and the Skill's opening prompt to a fresh session B. B interviews the expert and drafts criteria with file tools disabled. A runs `p2b author audit-transcript TASK TRANSCRIPT` on the pre-reveal record, reveals the candidate answer, checks the evidence, prepares contrast samples and validates the pack. Tasks with incomplete materials belong in the archive. Store interview logs and private tasks locally. [Eight-step authoring Skill](skills/p2b-author/SKILL.md) · [Commands and rubric format](docs/authoring.md)
+A replaces `--plan` with `--json` in the last command. Give that output, including its interview prompt, to a fresh session B. B interviews the expert and drafts criteria with file tools disabled. A runs `p2b author audit-transcript TASK TRANSCRIPT` on the pre-reveal record, reveals the candidate answer, checks the evidence, prepares contrast samples and validates the pack. Tasks with incomplete materials belong in the archive. Store interview logs and private tasks locally. [Authoring Skill](skills/p2b-author/SKILL.md) · [Commands and rubric format](docs/authoring.md)
 
 ## Four harnesses and two task modes
 
@@ -108,4 +130,4 @@ Sample metadata records provenance. An eligible task without an independently so
 
 The judge's model vendor must differ from all subject vendors. A conflict, unpinned model or unknown vendor withholds external decisions. Local checks proceed and judged criteria receive `undecidable` with a reason. For `verify`, supply the original artifact directory alongside its run metadata or declare the subjects with `--combo`. Keep real sessions, tasks, snapshots and run evidence in private directories.
 
-The `--agent`, `--config`, `p2b config snapshot` and `p2b config restore` aliases print migration hints in v0.2 and are scheduled for removal in v0.3.0. Use `--harness`, `--combo`, `p2b snapshot` and `p2b restore` respectively. Prior task packs and run records remain readable. [Synthetic scenario](examples/travel-expense/README.md) · [Changelog](CHANGELOG.md)
+The `--agent`, `--config`, `p2b config snapshot` and `p2b config restore` aliases were slated for removal in v0.3.0. This release retains them with migration hints for compatibility. Use `--harness`, `--combo`, `p2b snapshot` and `p2b restore` respectively. Prior task packs and run records remain readable. [Synthetic scenario](examples/travel-expense/README.md) · [Changelog](CHANGELOG.md)

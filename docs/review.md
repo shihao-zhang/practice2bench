@@ -1,5 +1,7 @@
 # 评审 practice2bench v0.2.0
 
+本文保留 v0.2.0 的历史评审路径。当前的命题、试做和返修流程见 [v0.3.0 发布与验收](release-v0.3.0.md)。
+
 从这个入口可以对照源码、测试和发行记录，检查一段专家经历如何变成可复核的回归题。以下示例使用合成差旅记录。完整的使用说明列出每一步需要的 CLI、模型账号和数据去向。[中文快速上手](../README.md) · [v2 设计](design-v2.md) · [M2 任务卡](tasks/M2.md) · [发行记录](release-v0.2.0.md)
 
 自动化评审可读取固定在发行标签上的原文。[导读 Raw](https://raw.githubusercontent.com/shihao-zhang/practice2bench/v0.2.0/docs/review.md) · [验收 Raw](https://raw.githubusercontent.com/shihao-zhang/practice2bench/v0.2.0/docs/release-v0.2.0.md) · [运行器 Raw](https://raw.githubusercontent.com/shihao-zhang/practice2bench/v0.2.0/src/practice2bench/run/service.py) · [评分器 Raw](https://raw.githubusercontent.com/shihao-zhang/practice2bench/v0.2.0/src/practice2bench/verify/service.py) · [报告 Raw](https://raw.githubusercontent.com/shihao-zhang/practice2bench/v0.2.0/src/practice2bench/report/core.py)

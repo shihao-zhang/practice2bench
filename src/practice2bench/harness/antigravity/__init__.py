@@ -218,6 +218,9 @@ class Antigravity(DocumentCLI):
     def overrides(self) -> dict[str, Any]:
         return _preferences(_override())
 
+    def judge_preferences(self) -> dict[str, Any]:
+        return _preferences(_override("P2B_AGY_JUDGE_SETTINGS"))
+
     def version_flags(self) -> list[str]:
         return ["--settings", json.dumps(_override()), "--version"]
 
@@ -252,7 +255,12 @@ class Antigravity(DocumentCLI):
         variable = "P2B_AGY_JUDGE_SETTINGS" if independent else "P2B_AGY_SETTINGS"
         # The explicit --model is the role's selection. The settings envelope
         # belongs to this role alone, even if both use the same executable.
-        options = {**_preferences(runtime), **_override(variable)}
+        options = _preferences(runtime)
+        # Inference settings belong to the snapshot / judge plan, while
+        # machine-local trust paths never enter a portable manifest.
+        trusted = _override(variable).get("trustedWorkspaces")
+        if trusted is not None:
+            options["trustedWorkspaces"] = trusted
         options["permissions"] = {"deny": [f"{op}(*)" for op in _REGULAR_OPERATIONS]}
         if mcp:
             options["permissions"]["deny"].remove("mcp(*)")

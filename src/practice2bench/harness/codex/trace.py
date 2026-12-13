@@ -137,6 +137,9 @@ def _effects(name: str, args: Any, workspace: str) -> tuple[list[dict[str, str]]
         if not targets or any(part.startswith("-") for part in targets):
             return [], True
         operations.extend(("read", path) for path in targets)
+    else:
+        # An unrecognized call can read files even when its arguments are opaque.
+        return [], True
     effects = []
     unknown = False
     for op, path in operations:

@@ -1,0 +1,49 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "synthetic": {
+      "default": false,
+      "title": "Synthetic",
+      "type": "boolean"
+    },
+    "decision": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Decision",
+      "type": "string"
+    },
+    "plausible_error": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Plausible Error",
+      "type": "string"
+    },
+    "consequence": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Consequence",
+      "type": "string"
+    },
+    "accepted_alternative": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Accepted Alternative",
+      "type": "string"
+    },
+    "counterfactual": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Counterfactual",
+      "type": "string"
+    }
+  },
+  "required": [
+    "decision",
+    "plausible_error",
+    "consequence",
+    "accepted_alternative",
+    "counterfactual"
+  ],
+  "title": "Rationale",
+  "type": "object"
+}

@@ -97,6 +97,10 @@ def render(result: dict[str, Any], fmt: str) -> str:
                 "not_significant": "检验不显著。",
                 "suspect_task": "该题待专家复核，已移出比较。",
                 "within_aa_spread": "差异未超出 A/A 波动。",
+                "model_not_reported": "实际模型未完整回报，请核对后再比较。",
+                "model_changed": "同一组合实际使用了多个模型，请分开重跑。",
+                "same_actual_model_and_settings": "请求名称不同，但实际模型和其余有效设置相同。",
+                "independent_baseline_required": "当前复用了 A/B 作答。请用 --baseline-runs 指定更早的独立 A/A。",
             }
             if reason := reasons.get(ab.get("reason", "")):
                 sections.append(("p", reason))
@@ -130,6 +134,8 @@ def render(result: dict[str, Any], fmt: str) -> str:
                 title += " · A/A baseline"
             sections.append(("h4", title))
             if info := run.get("combination"):
+                if audit := info.get("interview_audit"):
+                    sections.append(("p", "访谈审计 · " + audit))
                 sections.append(
                     (
                         "p",
@@ -158,6 +164,13 @@ def render(result: dict[str, Any], fmt: str) -> str:
                         + entry.get("reason", ""),
                     )
                 )
+                for loc in entry.get("artifact_evidence", []):
+                    sections.append(
+                        (
+                            "item",
+                            f"答卷依据 · {loc['file']} · L{loc['first_line']}-L{loc['last_line']}",
+                        )
+                    )
     lines: list[str] = []
     if fmt == "html":
         lines.extend(

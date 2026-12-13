@@ -20,7 +20,10 @@ def read_deliverables(pack: Path) -> list[str]:
     manifest = bundled_path(pack, "p2b/deliverables.json")
     if not manifest.exists():
         return [DEFAULT_DOCUMENT]
-    value = load_json(manifest)
+    return validate_deliverables(load_json(manifest))
+
+
+def validate_deliverables(value: object) -> list[str]:
     if not isinstance(value, list) or not value:
         raise ValueError("deliverables.json must contain a nonempty array of filenames")
     filenames: set[str] = set()

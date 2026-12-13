@@ -1,8 +1,33 @@
 # Changelog
 
+## v0.3.0 · 2026-12-13
+
+Expert authors can start with an assignment, selected materials or a recorded episode. Try `p2b author demo` offline, then use `p2b author guide` to work through an assignment. The CLI supports a separate interview, evidence-based calibration, explicit human review and separate solver and reviewer handoffs. [Release notes and checks](docs/release-v0.3.0.md)
+
+The planned removal of `--agent`, `--config` and `p2b config snapshot/restore` was deferred for compatibility. Use the current command names for new projects.
+
+### M3-3 · Review and handoff
+
+- Run `p2b author demo` offline from the installed CLI. Compare a mistaken rejection with its repaired check in a private Chinese review sheet.
+- Inspect frozen sources and answer locations, record a return and response, and bind explicit human approval to the reviewed evidence. Changed inputs require a fresh review.
+- Export separate solver and reviewer directories with pinned manifests. A confirmed assignment can be tried before writing a rubric. Neither export submits a task to an external platform.
+
+### M3-2 · Expert authoring
+
+- Prepare a trace-free or multi-source assignment and confirm its exact scope before a separate interview. The installed CLI includes the authoring guide and a synthetic brief.
+- Browse an Episode by event number. Stop at a human intervention to test a first decision, keeping the intervention out of the blind handoff.
+- Validate multiple supporting excerpts per criterion. Check exact answer quotes and record their line ranges and hashes.
+
+### M3-1 · Reliability
+
+- Check the declared file set before grading. Workspace delivery and standalone verification reject missing or extra files.
+- Preserve frozen inference settings, track model aliases and mark new comparisons without an independent baseline inconclusive.
+- Quarantine contaminated interviews, distinguish empty audits, and mark unrecognized reads as unresolved.
+- Skip excluded criteria, reject stale recorded judgments and require an actual violation for negative coverage.
+
 ## v0.2.0 — M2-6
 
-The end-to-end workflow pairs a harness snapshot with a model, carries the subject's reported identity into independent grading and makes each decision inspectable. The README covers four harnesses, two task modes, paired runs, script trust, model vendors and data flow. `p2b demo --offline` can select a fresh output directory, and legacy command flags print migration hints. Removal is scheduled for v0.3.0. See the [release evidence](docs/release-v0.2.0.md).
+The end-to-end workflow pairs a harness snapshot with a model, carries the subject's reported identity into independent grading and makes each decision inspectable. The README covers four harnesses, two task modes, paired runs, script trust, model vendors and data flow. `p2b demo --offline` can select a fresh output directory, and legacy command flags print migration hints. The original removal plan was revised in v0.3.0. See the [release evidence](docs/release-v0.2.0.md).
 
 ## v0.2.0a5 — M2-5
 
