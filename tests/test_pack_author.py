@@ -110,6 +110,12 @@ def initialized(root, *, fidelity="full", attested=True):
     return pack
 
 
+def audited(pack):
+    log = pack.parent / "blind.txt"
+    write_text(log, "Synthetic interview. Reimbursement is limited by the city policy.")
+    audit_transcript(pack, log)
+
+
 def test_portable_layout_schema_and_elapsed_time(tmp_path):
     pack = initialized(tmp_path)
     first = validate_pack(pack)
@@ -229,6 +235,7 @@ def test_blind_plan_reveal_and_automatic_audit(tmp_path):
     for file in pack.rglob("*"):
         if file.is_file():
             assert b"expert-only-marker" not in file.read_bytes()
+    audited(pack)
     first = reveal(pack)
     assert reveal(pack) == first
     after = author_context(pack)
@@ -256,6 +263,7 @@ def test_blind_plan_reveal_and_automatic_audit(tmp_path):
 
 def test_changed_candidate_cannot_be_revealed(tmp_path):
     pack = initialized(tmp_path)
+    audited(pack)
     write_text(tmp_path / "slice/final_candidate/review.md", "later candidate")
     with pytest.raises(ValueError, match="differs from the slice"):
         reveal(pack)
@@ -265,6 +273,7 @@ def test_changed_candidate_cannot_be_revealed(tmp_path):
 
 def test_corrected_passing_sample_is_independent_from_original_candidate(tmp_path):
     pack = initialized(tmp_path)
+    audited(pack)
     reveal(pack)
     write_text(
         pack / "p2b/samples/should_pass/review.md", "A correction made by the expert."
@@ -283,6 +292,7 @@ def test_corrected_passing_sample_is_independent_from_original_candidate(tmp_pat
 
 def test_legacy_revealed_pack_checks_candidate_hash_before_disclosure(tmp_path):
     pack = initialized(tmp_path)
+    audited(pack)
     reveal(pack)
     shutil.rmtree(pack / "solution/candidate")
     assert "expert-only-marker" in author_context(pack)["final_candidate"][0]["text"]
@@ -308,6 +318,7 @@ def test_candidate_copies_and_modified_materials_rejected(tmp_path):
 def test_relocated_pack_can_reveal_without_private_reference(tmp_path):
     original = initialized(tmp_path)
     pack = tmp_path / "moved"
+    audited(original)
     original.rename(pack)
     with pytest.raises(ValueError, match="--slice"):
         reveal(pack)
@@ -420,6 +431,7 @@ def test_transcript_audit_persists_pass_and_failure_without_content(tmp_path):
 
 def test_timestamped_jsonl_scans_nested_payload_and_ignores_after_reveal(tmp_path):
     pack = initialized(tmp_path)
+    audited(pack)
     stamp = reveal(pack)["revealed_at"]
     path = tmp_path / "transcript.jsonl"
 
@@ -447,3 +459,43 @@ def test_audit_rejects_unreadable_session(tmp_path, body):
     write_text(path, body)
     with pytest.raises(ValueError):
         audit_transcript(pack, path)
+
+
+def test_every_source_must_commit_current_blind_criteria_and_private_session_ids(
+    tmp_path,
+):
+    from practice2bench.taskpack.commitment import BlindReceipt
+    from practice2bench.taskpack.storage import fingerprint, load_json
+
+    pack = initialized(tmp_path)
+    log = tmp_path / "session.txt"
+    write_text(log, "A synthetic interview reviewed the reimbursement cap.")
+    with pytest.raises(ValueError, match="Audit"):
+        reveal(pack)
+    with pytest.raises(ValueError, match="separate session"):
+        audit_transcript(pack, log, session_id="same", author_session_id="same")
+    result = audit_transcript(
+        pack, log, session_id="private-b-123", author_session_id="private-a-456"
+    )
+    path = pack / "p2b/pre-reveal.json"
+    pre = load_json(path)
+    assert result["pre_reveal_sha256"] == fingerprint(pre)
+    assert pre["criteria"] and pre["session_sha256"] != pre["author_session_sha256"]
+    assert "private-b-123" not in json.dumps([pre, result, read_state(pack)])
+    assert BlindReceipt.model_json_schema() == load_json(
+        Path(__file__).parents[1] / "schemas/pre-reveal.json"
+    )
+    write_yaml(pack / CRITERIA_FILE, [{**criterion(), "weight": 7}])
+    with pytest.raises(ValueError, match="evidence changed"):
+        reveal(pack)
+    assert not (pack / "solution/candidate").exists()
+    audit_transcript(pack, log)
+    write_text(pack / "p2b/interview.md", "Revised notes")
+    with pytest.raises(ValueError, match="evidence changed"):
+        reveal(pack)
+    audit_transcript(pack, log)
+    reveal(pack)
+    validate_pack(pack)
+    write_json(path, pre)
+    with pytest.raises(ValueError, match="Pre-reveal receipt"):
+        validate_pack(pack, persist=False)

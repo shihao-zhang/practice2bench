@@ -173,18 +173,12 @@ class Inputs:
             workspace.workspace_prompt(payload, self.deliverables)
         if self.task["test_point"] == "first_decision":
             payload["test_point"] = "first_decision"
-            request = (
-                "State the first decision and its reason only. If a critical fact is "
-                "missing, asking a precise question and stopping is an acceptable "
-                "response. Do not carry out subsequent actions or fabricate a final result. "
-            )
-            if self.task.get("tools") == "sandboxed":
-                request += "Use the workspace tools to read the inputs and save this decision with write_file at the named deliverable paths."
-            elif self.deliverables == [DEFAULT_DOCUMENT]:
-                request += "Return the decision as Markdown in the document field."
-            else:
-                request += "Use the listed deliverable filenames as JSON keys for your response."
-            payload["request"] = request
+            if self.task.get("tools") != "sandboxed" and self.deliverables == [
+                DEFAULT_DOCUMENT
+            ]:
+                payload["request"] = (
+                    "Return your response as Markdown in the document field."
+                )
         return canonical(payload)
 
     def plan(self) -> dict[str, Any]:
@@ -239,6 +233,14 @@ class Inputs:
                 "sha256": digest(canonical(self.conversation)),
             },
             "agent_instructions": inventory(self.configuration),
+            **(
+                {
+                    "test_point": "first_decision",
+                    "request": json.loads(self.prompt())["request"],
+                }
+                if self.task["test_point"] == "first_decision"
+                else {}
+            ),
             "prompt_bytes": len(self.prompt()),
             "prompt_sha256": digest(self.prompt()),
             **(

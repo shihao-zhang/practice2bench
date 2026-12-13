@@ -119,6 +119,9 @@ def test_audit_contamination_and_no_comparable_evidence(tmp_path):
                 with pytest.raises(ValueError, match="candidate_contamination"):
                     operation(task)
             assert not read_state(task)["revealed_at"]
+            shutil.copyfile(
+                EXAMPLE / "task/p2b/criteria.yaml", task / "p2b/criteria.yaml"
+            )
             audit_transcript(task, ROOT / "tests/fixtures/authoring/session-b.txt")
             assert reveal(task)["revealed_at"]
         else:

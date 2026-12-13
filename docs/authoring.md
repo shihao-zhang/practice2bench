@@ -20,7 +20,7 @@ Use `p2b author context TASK --interview --include-materials --recipient SERVICE
 
 ## Reproduce an incident
 
-`episode show EPISODE --timeline` lists event numbers, kinds, file operations and times. Add `--preview-chars 80` for local excerpts including message text and file paths. For `first_decision`, select the start of the decision as t₀ and the assistant response or expert intervention as t₁. The interview excludes the subsequent resolution. The runner explicitly asks for the first decision and permits a clarifying question followed by a pause. For `full_delivery`, t₁ must be the assistant's assessed output and the expected product is the complete delivery.
+`episode show EPISODE --timeline` lists event numbers, kinds, file operations and times. Add `--preview-chars 80` for local excerpts including message text and file paths. For `first_decision`, select the start of the decision as t₀ and the assistant response or expert intervention as t₁. The interview excludes the subsequent resolution. For new first-decision tasks the visible instruction states the scope. The runner adds only response formatting and lists that request under `run --plan`. Write the expected action in the rubric. If obtaining a missing fact is required, specify which fact to request before acting and make that criterion mandatory (`clarifiable: false`). A positive-weight clarifiable criterion permits omission. For `full_delivery`, t₁ must be the assistant's assessed output and the expected product is the complete delivery.
 
 Import an Episode from the selected harness, slice the chosen interval, and ask the expert to attest that the frozen material suffices. The authoring Skill walks through these decisions. [Expert interview workflow](../skills/p2b-author/SKILL.md)
 
@@ -58,6 +58,10 @@ p2b author context task --plan
 p2b author context task --json
 p2b pack validate task --json
 ```
+
+For both source types, save the draft criteria, instruction and interview notes before auditing. Optionally supply `--session-id B --author-session-id A` with actual, distinct session identifiers. The local ledger keeps only their hashes. Leave them absent if unknown. The identifiers are caller declarations.
+
+A successful audit before reveal writes [`p2b/pre-reveal.json`](../schemas/pre-reveal.json) containing the task identity, timestamp, evidence fingerprint, transcript digest and individual criterion digests. Keep its `pre_reveal_sha256` separately if a reviewer needs a prior reference. If the material, task, draft or interview notes change, the old receipt cannot open the candidate. Old revealed packs remain readable. A later audit cannot establish that an earlier blind interview happened. These are local consistency checks. The machine clock, session identity and interview origin have no independent attestation.
 
 The audit accepts a plain UTF-8 export of the pre-reveal conversation or a Codex rollout JSONL file. Pass `--format text` or `--format jsonl` to override filename detection. For JSONL, nested message/tool strings are examined. Timestamps with UTC offsets at or after the ledger's reveal time are skipped. Undated rows are included. Export the interview before reveal when using plain text.
 

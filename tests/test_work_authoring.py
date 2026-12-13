@@ -246,7 +246,12 @@ def test_first_decision_can_stop_at_the_experts_intervention(tmp_path, monkeypat
     cli("pack", "init", source, "--id", "first", "--family", "travel", "--out", task)
     blind = cli("author", "context", task, "--interview")
     assert not blind["failed_output"] and "episode_excerpt" not in blind
-    assert "2180" not in json.dumps(blind, ensure_ascii=False)
+    incoming = json.dumps(blind, ensure_ascii=False)
+    assert "2180" not in incoming
+    assert "R03 实际城市是成都" not in incoming
+    assert "R03 应报 400 元" not in incoming
+    assert "第一个决定" in blind["instruction"]
+    assert not any(s in blind["instruction"] for s in ("追问", "停手", "澄清"))
     monkeypatch.setattr(config, "codex_version", lambda: "synthetic")
     snap = tmp_path / "snapshot"
     profile = tmp_path / "profile"
@@ -254,9 +259,40 @@ def test_first_decision_can_stop_at_the_experts_intervention(tmp_path, monkeypat
     config.snapshot(snap, profile, profile, profile)
     inputs = load_inputs(task, snap)
     request = json.loads(inputs.prompt())["request"]
-    assert "stopping" in request and "completed document" not in request
+    assert "stopping" not in request and "asking" not in request
+    assert inputs.plan()["request"] == request
+    assert "第一个决定" in json.loads(inputs.prompt())["instruction.md"]
     inputs.task["test_point"] = "full_delivery"
     assert json.loads(inputs.prompt())["request"] != request
+
+
+def test_historical_interview_excludes_a_correction_inside_the_author_excerpt(tmp_path):
+    episode, source, task = (tmp_path / n for n in ("episode.json", "slice", "task"))
+    cli("import", TRACES / "session.jsonl", "--harness", "codex", "--out", episode)
+    cli(
+        "slice",
+        episode,
+        "--t0",
+        8,
+        "--t1",
+        11,
+        "--test-point",
+        "full_delivery",
+        "--materials",
+        TRACES.parent / "materials",
+        "--out",
+        source,
+    )
+    cli("pack", "init", source, "--id", "repair", "--family", "travel", "--out", task)
+    correction = "R03 实际城市是成都"
+    author = cli("author", "context", task)
+    assert correction in json.dumps(author["episode_excerpt"], ensure_ascii=False)
+    args = ("author", "context", task, "--interview", "--include-materials")
+    blind = cli(*args)
+    assert cli(*args, "--plan") == blind["plan"]
+    assert correction not in json.dumps(blind, ensure_ascii=False)
+    assert "R03 应报 400 元" not in json.dumps(blind, ensure_ascii=False)
+    assert blind["prior_conversation"] and blind["materials_index"]
 
 
 def test_registration_failure_gives_actionable_error(tmp_path, monkeypatch):

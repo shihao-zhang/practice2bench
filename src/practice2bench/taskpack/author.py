@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .blind import audit_status, check_blind_inputs, require_uncontaminated
+from .commitment import audit_current
 from .deliverables import read_deliverables
 from .pack import (
     MATERIALS,
@@ -192,11 +193,17 @@ def reveal(pack: Path, slice_dir: Path | None = None) -> dict[str, Any]:
                 "revealed_at": state["revealed_at"],
                 "candidate_files": len(state["candidate_hashes"]),
             }
-        if state["source"].get("kind") == "reconstructed":
-            if not read_criteria(pack):
-                raise ValueError("Save the blind criteria before closing the interview")
-            if audit_status(state) == "not_audited":
-                raise ValueError("Audit the pre-reveal interview transcript first")
+        if audit_status(state) == "not_audited":
+            raise ValueError("Audit the pre-reveal interview transcript first")
+        if not read_criteria(pack):
+            raise ValueError(
+                "Save the blind criteria and audit the transcript before reveal"
+            )
+        if not audit_current(pack, state):
+            raise ValueError(
+                "Pre-reveal evidence changed or is missing. Audit the interview again."
+            )
+        state["pre_reveal_sha256"] = state["transcript_audits"][-1]["pre_reveal_sha256"]
         if slice_dir is None:
             reference = sidecar(pack, "source.json")
             if not reference.exists():

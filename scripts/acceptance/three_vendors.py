@@ -129,10 +129,12 @@ def author(out):
         "--out",
         task,
     )
+    shutil.copyfile(source / "instruction.md", task / "instruction.md")
     args = [
         "author",
         "context",
         task,
+        "--interview",
         "--include-materials",
         "--recipient",
         "Qwen via loopback",
@@ -140,33 +142,20 @@ def author(out):
     save(out / "interview-plan.json", cli(*args, "--plan"))
     context = cli(*args)
     assert not context.get("final_candidate") and not context.get("revealed_at")
-    skill = Path("skills/p2b-author/SKILL.md").read_text("utf8")
-    opening = next(
-        l[2:] for l in skill.splitlines() if l.startswith("> 你是盲访谈主持者")
-    )
+    opening = context["interview_prompt"]
     notes = ask(
         out / "session-b",
         {
             "instruction": opening,
             "exercise": (
                 "这是合成演练，同时模拟受访财务专家。请用中文写出三组简短的盲访谈问答，"
-                "找出旧回复里不同的错误。每组必须包括主持人提问、专家根据制度回答，以及一条可检查的判据。"
+                "指出几种容易犯的错误。每组必须包括主持人提问、专家根据制度回答，以及一条可检查的判据。"
                 "请用『问：…… 答：…… 判据：……』，各点列出具体线索与判断依据。"
                 "总计约 240 字，放在 JSON 的 document 中。只交访谈记录，请勿抄录审核表格。"
             ),
             "context": context,
         },
     )
-    audit = cli(
-        "author",
-        "audit-transcript",
-        task,
-        out / "session-b/transcript.txt",
-        "--format",
-        "text",
-    )
-    assert audit["status"] == "clean" and audit["matched_fragments"] == 0
-    save(out / "audit.json", audit)
     if not all(word in notes for word in ("问", "答", "判据")):
         raise ValueError(
             "Inspect session B. Expected an interview with a draft rubric."
@@ -183,10 +172,21 @@ def author(out):
         "group": "分组|按员工|group",
     }
     draft = [r for r in rules if re.search(topics[r["id"]], notes, re.IGNORECASE)]
+    if not draft:
+        raise ValueError("No rubric topics matched the blind interview")
     (task / "p2b/interview.md").write_text(notes, encoding="utf8")
     save_yaml(task / "p2b/criteria.yaml", draft)
-    shutil.copyfile(source / "instruction.md", task / "instruction.md")
     shutil.copytree(source / "p2b/checks", task / "p2b/checks", dirs_exist_ok=True)
+    audit = cli(
+        "author",
+        "audit-transcript",
+        task,
+        out / "session-b/transcript.txt",
+        "--format",
+        "text",
+    )
+    assert audit["status"] == "clean" and audit["matched_fragments"] == 0
+    save(out / "audit.json", audit)
     cli("author", "reveal", task)
     save_yaml(task / "p2b/criteria.yaml", rules)
     meta = task / "p2b/task.yaml"

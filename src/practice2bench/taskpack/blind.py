@@ -95,6 +95,15 @@ def blind_record(
 
 
 def check_blind_inputs(pack: Path, state: dict[str, Any]) -> None:
+    if state.get("revealed_at") and (expected := state.get("pre_reveal_sha256")):
+        saved = load_json(bundled_path(pack, "p2b/pre-reveal.json"))
+        if (
+            fingerprint(saved) != expected
+            or saved.get("criteria") != state["blind_criteria"]
+        ):
+            raise ValueError(
+                "Pre-reveal receipt differs from the audit. Restore its original copy."
+            )
     source = state.get("source", {})
     if source.get("kind") == "reconstructed":
         work = load_json(bundled_path(pack, "p2b/work.json"))
