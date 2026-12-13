@@ -1,5 +1,15 @@
 # Authoring and freezing a task
 
+## Keep a professional judgment intact
+
+Before confirmation, compare `confirmation_view.private_brief` with `confirmation_view.solver` from `author prepare` or `author status`. The latter lists exactly the instruction, named inputs, deliverables and test point intended for a solver. Keep private assumptions and hindsight out of it. If the receiver needs an unstated constraint, agree on visible wording with the expert and prepare a new brief. Ask one question at a time. A correction, a successful review or a genuine disagreement is enough to start.
+
+For a judged rule about a specific assertion, set `claim_quote` to one exact, unique passage of `instruction.md`. This is optional. Both the run and verification plans show the selected text for the judge. Only that selection joins the existing criterion, source excerpts and answer. It does not grant access to the full instruction or private brief. Treat changes as a new criterion version, refreeze and recalibrate. A changed task meaning also needs a separate baseline.
+
+Use `feedback_only: true` for an unscored human note. It requires a judged personal preference with weight zero, no executable check and no claim excerpt. The note does not trigger a judge request. Omitting the option preserves prior behavior, including the fact that weight zero alone does not disable a rule.
+
+Read `calibration_gaps` on `pack preflight` before handing a draft to a peer. A failed answer may have failed on another rule. For each required professional judgment, look for a passing alternative and a realistic counterexample rejected on that very rule. A missing answer location warrants a manual look, particularly for omissions. These are review prompts, not proof of reasoning or automatic approval.
+
 ## Start with an assignment
 
 Use `p2b author guide` to read the Skill from the installed distribution. The interviewer asks about the work, one decision at a time. The authoring agent handles the files. `author guide --example` prints a synthetic brief and `author guide --schema brief` prints the input contract.

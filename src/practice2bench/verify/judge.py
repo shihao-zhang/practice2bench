@@ -136,6 +136,11 @@ class JudgeInput:
             "criterion_id": self.criterion["id"],
             "criterion_bytes": len(encoded(self.criterion)),
             "criterion_fields": sorted(self.criterion),
+            **(
+                {"claim_quote": self.criterion["claim_quote"]}
+                if "claim_quote" in self.criterion
+                else {}
+            ),
             "artifacts": entries(self.artifacts),
             "materials": entries(self.materials),
             "prompt_bytes": len(prompt),

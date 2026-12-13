@@ -66,6 +66,8 @@ def _evidence(criterion: Criterion, artifacts: dict[str, str]) -> JudgeInput:
         mode="json",
         include={"id", "version", "statement", "basis", "weight", "clarifiable"},
     )
+    if criterion.claim_quote is not None:
+        context["claim_quote"] = criterion.claim_quote
     excerpts: dict[str, list[str]] = {}
     for anchor in criterion.anchors:
         excerpts.setdefault(anchor.file, []).append(anchor.quote)
@@ -112,6 +114,8 @@ def planned_judging(
                 "materials",
             )
         }
+        if "claim_quote" in static:
+            row["claim_quote"] = static["claim_quote"]
         row["artifacts"] = [
             {
                 "file": filename,
@@ -220,7 +224,10 @@ def verify_task(
         try:
             if not criterion.scored:
                 result = CheckResult(
-                    status="undecidable", reason="basis_not_available_at_t0"
+                    status="undecidable",
+                    reason="feedback_only"
+                    if criterion.feedback_only
+                    else "basis_not_available_at_t0",
                 )
             elif criterion.method == "judged":
                 if fault:
