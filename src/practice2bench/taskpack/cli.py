@@ -97,7 +97,12 @@ def _reveal(args: argparse.Namespace) -> dict[str, Any]:
 
 def _audit(args: argparse.Namespace) -> dict[str, Any]:
     return audit_transcript(
-        args.task_dir, args.transcript, format=args.format, harness=args.harness
+        args.task_dir,
+        args.transcript,
+        format=args.format,
+        harness=args.harness,
+        session_id=args.session_id,
+        author_session_id=args.author_session_id,
     )
 
 
@@ -377,5 +382,13 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     audit.add_argument("--format", choices=["auto", "text", "jsonl"], default="auto")
     audit.add_argument(
         "--harness", help="read a native transcript using this harness's importer"
+    )
+    audit.add_argument(
+        "--session-id",
+        help="Optional session B identifier, stored only as a local digest",
+    )
+    audit.add_argument(
+        "--author-session-id",
+        help="Compare a session A identifier with --session-id, retaining digests only",
     )
     audit.set_defaults(handler=_audit)

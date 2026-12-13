@@ -14,9 +14,10 @@ from typing import Any
 from practice2bench.episode.models import Episode
 from practice2bench.harness.records import rows, timestamp
 
-from .blind import _fragments, _strings
+from .blind import _fragments, _strings, check_blind_inputs
+from .commitment import RECEIPT, receipt
 from .pack import STATE_FILE, read_state
-from .storage import bundled_path, pack_lock, write_json
+from .storage import bundled_path, fingerprint, pack_lock, write_json
 
 
 @dataclass(frozen=True)
@@ -74,9 +75,21 @@ def _record_fragments(texts: list[str]) -> set[str]:
 
 
 def audit_records(
-    pack: Path, records: Iterable[AuditRecord], transcript_sha256: str
+    pack: Path,
+    records: Iterable[AuditRecord],
+    transcript_sha256: str,
+    *,
+    session_id: str | None = None,
+    author_session_id: str | None = None,
+    harness: str | None = None,
 ) -> dict[str, Any]:
     """Shared boundary for plain logs, JSONL and adapter-supplied records."""
+    if any(v is not None and not v.strip() for v in (session_id, author_session_id)):
+        raise ValueError("Session identifiers cannot be empty")
+    if author_session_id and (
+        not session_id or session_id.strip() == author_session_id.strip()
+    ):
+        raise ValueError("The interview requires a separate session from its author")
     with pack_lock(pack):
         state = read_state(pack)
         cutoff = _timestamp(state.get("revealed_at"))
@@ -97,7 +110,7 @@ def audit_records(
         status = "clean" if markers else "no_comparable_fragments"
         if found:
             status = "contaminated"
-        result = {
+        result: dict[str, Any] = {
             "status": status,
             "transcript_sha256": transcript_sha256,
             "audited_at": datetime.now(UTC).isoformat(),
@@ -108,6 +121,17 @@ def audit_records(
             "candidate_fragments": len(markers),
             "matched_fragments": len(found),
         }
+        if harness:
+            result["harness"] = harness
+        if session_id:
+            result["session_sha256"] = fingerprint(session_id.strip())
+        if author_session_id:
+            result["author_session_sha256"] = fingerprint(author_session_id.strip())
+        if not found and state["revealed_at"] is None:
+            check_blind_inputs(pack, state)
+            snapshot = receipt(pack, state, result)
+            write_json(bundled_path(pack, RECEIPT), snapshot)
+            result["pre_reveal_sha256"] = fingerprint(snapshot)
         state.setdefault("transcript_audits", []).append(result)
         write_json(bundled_path(pack, STATE_FILE), state)
         if found:
@@ -162,6 +186,8 @@ def audit_transcript(
     *,
     format: str = "auto",
     harness: str | None = None,
+    session_id: str | None = None,
+    author_session_id: str | None = None,
 ) -> dict[str, Any]:
     if harness:
         from practice2bench.harness.base import CapabilityUnavailable, TraceImporter
@@ -179,7 +205,14 @@ def audit_transcript(
         if hashlib.sha256(data).hexdigest() != episode.source.sha256:
             raise ValueError("Transcript changed during import")
         records = _native_records(data, episode)
-        return audit_records(pack, records, episode.source.sha256)
+        return audit_records(
+            pack,
+            records,
+            episode.source.sha256,
+            session_id=session_id,
+            author_session_id=author_session_id,
+            harness=harness,
+        )
     if format not in {"auto", "jsonl", "text"}:
         raise ValueError("Expected auto, jsonl or text transcript format")
     jsonl = format == "jsonl" or (
@@ -190,4 +223,6 @@ def audit_transcript(
         pack,
         _records(data.decode("utf-8-sig"), jsonl=jsonl),
         hashlib.sha256(data).hexdigest(),
+        session_id=session_id,
+        author_session_id=author_session_id,
     )

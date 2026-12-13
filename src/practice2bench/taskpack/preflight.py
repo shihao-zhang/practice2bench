@@ -172,7 +172,11 @@ def _snapshot(task: Path) -> dict[str, Any]:
         blockers.append("ineligible_task")
     if not state["revealed_at"]:
         blockers.append("unfinished_interview")
-    if frozen["interview_audit"] == "not_audited":
+    if frozen["interview_audit"] == "not_audited" or not any(
+        a.get("reveal_cutoff") is None
+        and a.get("status") in {"clean", "no_comparable_fragments"}
+        for a in state.get("transcript_audits", [])
+    ):
         blockers.append("missing_interview_audit")
     elif frozen["interview_audit"] == "no_comparable_fragments":
         warnings.append("no_comparable_fragments")

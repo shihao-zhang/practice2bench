@@ -138,6 +138,14 @@ def run(args: argparse.Namespace) -> str | dict[str, Any]:
     write_yaml(task_file, metadata)
     for name, data in checks.items():
         (pack / "p2b/checks" / name).write_bytes(data)
+    cli(
+        "author",
+        "audit-transcript",
+        pack,
+        pack / "p2b/interview.md",
+        "--session-id",
+        "synthetic-expense-replay",
+    )
     cli("author", "reveal", pack)
     if not cli("author", "context", pack, "--plan")["revealed"]:
         raise ValueError("Candidate was unavailable after reveal")
