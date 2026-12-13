@@ -18,6 +18,23 @@ Resolve author-side questions before confirmation. With explicit confirmation fr
 
 Use `p2b author context TASK --interview --include-materials --recipient SERVICE --plan` before exporting the same bundle with `--json` in place of `--plan`. Only the neutral instruction, prior conversation, declared visible materials, delivery contract and interview prompt go to the fresh interviewer. Keep file tools disabled. Save the draft criteria and the interview. Run the transcript audit before closing the interview with `author reveal`, including when there is no candidate. Then validate and calibrate as described below.
 
+## 用合成轨迹走一次访谈交接
+
+从仓库根目录开始。用 `--harness` 指明会话来源，自己选择 t₀、t₁ 和材料快照。下面的编号只适用于合成会话。确认仅凭当时材料足以作答，再执行 `slice attest`。会话 A 负责准备，先看交给主持者的内容清单。
+
+~~~sh
+uv run --locked p2b import examples/travel-expense/trace/session.jsonl --harness codex --out runs/episode.json
+uv run --locked p2b episode show runs/episode.json --timeline
+uv run --locked p2b slice runs/episode.json --t0 8 --t1 9 --materials examples/travel-expense/materials --final examples/travel-expense/final --test-point full_delivery --out runs/slice
+uv run --locked p2b slice attest runs/slice
+uv run --locked p2b pack init runs/slice --id expense-01 --family expense --out bench/expense-01
+uv run --locked p2b author context bench/expense-01 --interview --include-materials --recipient "my authoring Agent" --plan
+~~~
+
+A 将最后一条命令的 `--plan` 换成 `--json`，将含开场提示的访谈包交给全新的会话 B。B 在没有文件工具的环境中访谈专家并起草判据。A 对 B 的揭开前记录执行 `p2b author audit-transcript TASK TRANSCRIPT`，再揭开候选终稿、核对每项依据、准备对照并校验题包。材料不全的题进入经验档案。访谈日志和真实题库留在私有目录。[出题 Skill](../skills/p2b-author/SKILL.md)
+
+普通作者上下文还可能含原错误答卷和判断开始后的纠正，盲访谈须使用 `--interview`。确认工作后再继续下文的独立访谈和预审计。
+
 ## Reproduce an incident
 
 `episode show EPISODE --timeline` lists event numbers, kinds, file operations and times. Add `--preview-chars 80` for local excerpts including message text and file paths. For `first_decision`, select the start of the decision as t₀ and the assistant response or expert intervention as t₁. The interview excludes the subsequent resolution. For new first-decision tasks the visible instruction states the scope. The runner adds only response formatting and lists that request under `run --plan`. Write the expected action in the rubric. If obtaining a missing fact is required, specify which fact to request before acting and make that criterion mandatory (`clarifiable: false`). A positive-weight clarifiable criterion permits omission. For `full_delivery`, t₁ must be the assistant's assessed output and the expected product is the complete delivery.
