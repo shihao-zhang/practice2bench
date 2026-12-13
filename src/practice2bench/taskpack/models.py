@@ -148,10 +148,14 @@ class Criterion(Model):
     validated: StrictBool
     drafted_after_reveal: StrictBool = False
     basis_available_at_t0: Availability | None = None
+    claim_quote: Nonblank | None = None
+    feedback_only: StrictBool = False
 
     @property
     def scored(self) -> bool:
-        return not self.drafted_after_reveal or self.basis_available_at_t0 == "yes"
+        return not self.feedback_only and (
+            not self.drafted_after_reveal or self.basis_available_at_t0 == "yes"
+        )
 
     @property
     def anchors(self) -> list[Anchor]:
@@ -162,10 +166,26 @@ class Criterion(Model):
         fields = self.model_dump(mode="json")
         if not self.additional_anchors:
             del fields["additional_anchors"]
+        if self.claim_quote is None:
+            del fields["claim_quote"]
+        if not self.feedback_only:
+            del fields["feedback_only"]
         return fields
 
     @model_validator(mode="after")
     def check_method(self) -> Self:
+        if self.feedback_only and (
+            self.basis != "personal_preference"
+            or self.method != "judged"
+            or self.weight != 0
+            or self.claim_quote is not None
+        ):
+            raise ValueError(
+                f"{self.id}: feedback_only requires a zero-weight judged "
+                "personal preference without a claim_quote"
+            )
+        if self.claim_quote is not None and self.method != "judged":
+            raise ValueError(f"{self.id}: claim_quote requires a judged criterion")
         if self.method == "deterministic" and not self.check:
             raise ValueError(f"{self.id}: deterministic criterion requires a check")
         if self.method == "judged" and self.check is not None:

@@ -7,6 +7,17 @@ description: 用 practice2bench 从机构委托、指定项目材料或一次真
 
 用 `p2b`（源码目录可用 `uv run --locked p2b`）。你负责查材料、写文件、运行命令；专家负责确认实际工作、判断依据和可接受的结果。每次只问一个可能改变题目或判分的问题。用专家熟悉的业务语言，普通对话里不用要求专家填写 YAML。接手已有进度时先运行 `p2b author status 目录 --json`。
 
+## 从一次专业判断开始
+
+有机构委托时，先找它想检验的能力和最后要交给谁的成果。若专家只记得一次退回，可以从“最近哪一句看起来没问题，却让你要求改稿？”开始。顺利完成的项目可以问“哪一步复核让你放心采用？”已有答案就跳过，不暗示必须发生过错误。
+
+先给出一句可以独立委派的工作，再把争议留在作者侧。例如研究者要复审摘要，分析师要为投委会复算一项指标。不要提前告诉接手人哪个分组有问题。访谈时按回答追问，不发整份问卷。
+
+- **判断有争议**时，问哪份当时可见的材料能改变决定。区分有据可依的专业方法、必须明示的内部规则、需要补证的问题。
+- **答复看起来很像**时，问结论碰巧正确、依据却错误能否被发现。请专家认可至少一种自己未采用的有效做法，区分证据不足和个人偏好。
+- **做对照**时，先记下只换一份证据或一句待审主张后，哪些判断该变，哪些应该保留。若只换排版就改判，先查判据是否写窄。把“有依据地保留意见”和“评分方无法判定”分开。
+- **回放**时，用“要作的决定、能支持它的证据、会退回的理由、另一种合格做法”请专家纠正。有实质分歧就保留，不能靠增加陷阱让模型失败。
+
 ## 先找值得考的工作
 
 - **已有选题或机构要求**。先读委托与退回意见，说明目标能力、交付物、通过标准、允许用的材料和辅助方式。已有明确答案的事项直接采用。允许在无历史会话的情况下从现成选题开始。
@@ -27,7 +38,7 @@ description: 用 practice2bench 从机构委托、指定项目材料或一次真
 
 **重构一项工作。** 从 `p2b author guide --example` 和 `p2b author guide --schema brief` 起草简报。注明素材为原件、改写或构造，保留真实来源与新增假设的差别。需要被测者知道的条件写在题面或可见材料中。作者待确认的事实放入 `open_questions`，先解决后重新准备。将专家认可的难点来源记为 `difficulty_source`，歧义、陷阱、缺材料只能归档或修订。只选择经核对的 UTF-8 文本文件。
 
-1. `p2b author prepare BRIEF --materials DIR --out WORK --plan --json`。可重复传 `--episode EPISODE` 只记录来源指纹，有独立候选稿时加 `--final DIR`。检查后以相同参数去掉 `--plan`，给专家看工作简报和材料清单。
+1. `p2b author prepare BRIEF --materials DIR --out WORK --plan --json`。可重复传 `--episode EPISODE` 只记录来源指纹，有独立候选稿时加 `--final DIR`。检查后以相同参数去掉 `--plan`，将 confirmation_view 中的 private_brief 与 solver 并排给专家看。缺少决定性条件时先确认可以公开的写法，再将它写进题面或材料，重新准备。不得自动拼接私有字段。
 2. 获得专家明确确认工作与可答性后，使用刚审阅的摘要和原话运行 `p2b author confirm WORK --digest DIGEST --note NOTE --out TASK --json`。改动材料后重建简报。不得代替专家确认。
 
 **复现历史现场。** `p2b import SESSION --harness HARNESS --out EPISODE`，再用 `p2b episode show EPISODE --timeline` 看事件编号，获准后用 `--preview-chars 80` 展开短片段。与专家确定 t₀（判断开始）、t₁（交付或干预）与测试点。使用 `p2b slice EPISODE --t0 N --t1 M --materials DIR --test-point first_decision --out SLICE`，完整交付改为 `full_delivery`，有候选稿再加 `--final DIR`。仅在专家确认可答后运行 `p2b slice attest SLICE`、`p2b pack init SLICE --id ID --family FAMILY --noted-at TIME --out TASK`。时间使用带时区的点名时间。核对题面，填写 `p2b/task.yaml` 的难点来源，保留缺失材料清单。
@@ -57,6 +68,8 @@ B 按 `interview_prompt` 先听专家独立回答。回到一个具体工作节�
 ## 验证题目和判分
 
 1. A 保存 `p2b/interview.md` 与 `p2b/criteria.yaml`。按 `p2b author guide --schema criteria` 给每条判据写可观察要求、依据类型、权重、来源的文件与准确引文。需要多份材料时用 `additional_anchors`。历史缺陷引文放在 `defect_anchor`，没有真实错答时填 null。硬约束、机构约定与个人偏好交专家决定。推不出的要求可设为可澄清项，或移出计分。考查首个判断时，题面只限定本次交付的范围。若必须先问清楚某个事实，判据写明要问什么、何时不得继续，设为必检项（正权重、`clarifiable: false`）。别在作答提示里泄露希望看到的策略。
+   - 若评审针对题面的某一主张，在获准后为对应判断式判据加 `claim_quote`，原样引用 `instruction.md` 中唯一出现的一段。用 `--plan` 核对评审可见的选段。默认不附题面。判据仍要写明证据和可接受的判断。
+   - 新题将仅供人参考的偏好写为 `basis: personal_preference`、`method: judged`、`check: null`、`weight: 0`、`feedback_only: true`，不附主张，不交给 judge。旧题光把权重写成零仍可能影响通过，改变语义时递增版本并重判。
 2. 两种来源都要在揭开前运行 `p2b author audit-transcript TASK TRANSCRIPT`。若知道真实会话编号，可加 `--session-id B --author-session-id A`，本地仅留摘要。保留返回的 `pre_reveal_sha256` 和 `p2b/pre-reveal.json`。变更判据、笔记或题面后需重新核实并审计。本机时间与自报的会话编号不能独立证明访谈来源。原始记录含双方消息、给 B 的上下文及工具记录，保留在私有目录。污染时用新会话重新访谈。没有可比片段时如实标明。专家结束访谈后，运行 `p2b author reveal TASK`；再用 `author context --plan` 核对新加入的文件。核对候选稿，原件在 `solution/candidate/`，可修订的副本在 `p2b/samples/should_pass/`。揭开后新增或改动的判据逐条记录当时依据是否可得 `basis_available_at_t0`。修改冻结判据需递增版本。
 3. 写可信的 `p2b/checks/MODULE.py:check` 核算确定性结果。给需判断的部分指定独立 judge。记录标准来自哪里，再指出本次答卷的证据位置。准备应通过、貌似合理但错误、另一种合理做法三份交付。要求独立替代解由专家亲写或不同厂商的独立模型提供。口述后由 Agent 代写需按实际作者记录。将来源保存到 `p2b/samples/origins.json`。相邻题单独建同题族的包，先写清应变与不变的判断，再改一个关键条件。
 4. `p2b pack validate TASK --json`，再用 `p2b pack calibrate TASK --judge HARNESS:MODEL --plan` 展示去向。受信任且已获准后去掉 `--plan`。只做本地检查时省略 judge。有相邻题加 `--adjacent-task VARIANT --adjacent-side inside` 或 `outside`。检查漏判、错拒、依据缺失与单侧覆盖。模型都失败时先找材料、工具和判分问题。只有新增的真实条件能改变专业行动时才考虑加难。少量样例用于调试，判据验证还需独立盲标。
@@ -65,7 +78,13 @@ B 按 `interview_prompt` 先听专家独立回答。回到一个具体工作节�
 ## 试做、返修与交接
 
 - **先有参考解**时，按上面的候选稿流程核对，再测另一种合理做法。**先试做再定判据**时，在工作简报确认后即可生成作答草稿。由第三方保存试答，B 独立访谈时看不到这些答案。保留首次盲定的判断；揭开后新增的规则明确记录来由。用未参与修订的新答卷复验。
-- `p2b pack preflight TASK --html PRIVATE.html --json` 只读当前证据，不执行判分。请独立审题人先试做，再看逐条引文、对照答卷和警告。审题页含私有笔记，不能直接用作题面。若实际结果和预期不同，先检查是不是题面、判据或工具出了问题。
+- `p2b pack preflight TASK --html PRIVATE.html --json` 只读当前证据，不执行判分。按 `calibration_gaps` 逐项查漏。错答被其他判据拒绝，不能证明核心理由已被检验。请独立审题人先试做，再看逐条引文、对照答卷和警告。审题页含私有笔记，不能直接用作题面。若实际结果和预期不同，先检查是不是题面、判据或工具出了问题。
 - 记录退回用 `p2b pack review TASK --decision return --digest DIGEST --note NOTE --criterion ID`。修订后重新冻结、校准、预检，用最新摘要和 `--decision revise` 记录回应。若题面或授权材料变了，重新确认工作，保留原包作对照。只有人明确批准当前版本，才可用 `--decision approve` 记录其意见。提供待复核材料就足以结束本轮，不要默认为通过。
 - `p2b pack export TASK --audience solver --draft --out DIR --plan --json` 列出作答版文件。评审版改用 `--audience reviewer`，放到另一个新目录。正式交接须已批准，去掉 `--draft`。核对后将 `--plan` 换成 `--digest MANIFEST_SHA256`，再执行 `p2b pack inspect DIR --digest MANIFEST_SHA256`。两个摘要分别是预检决定用的 digest 和导出清单的 manifest_sha256。默认只写本机。不要自动上传。
 - 记录投入时间、返工原因、专家分歧、是否留题。使用独立样本和固定的模型、工具、预算复验。个人回归先做 A/A。完整判分缺失时只解释确定性检查，另查各组作废比例。遇到 `suspect_task` 请专家先核对独立正例和意外误拒。确认真实难点后用 `p2b task review TASK --decision genuine_difficulty --criterion ID --resolve NOTE` 记录本版判据结论。确认题目有缺陷时改用 `--decision task_defect`，修订前暂停计入该题。机构自行决定录用与难度。
+
+## 机构试点可选
+
+对方在比较原流程和助手流程时，先约定领域、委托难度、存量题族、预算和收录规则。由你维护私有记录，不让专家填表。每份委托运行 `p2b pilot record --id CODE --workflow assisted --task TASK --out PRIVATE.json`，原流程用 `usual`。没成题也记工时，省略 `--task`。有独立试做材料时同时加 `--solver DIR --answer DIR`。用 `p2b pilot schema --json` 查看字段。只填已确认事实，先做题后看判据才可记录盲态，保留未解决的分歧。
+
+用 `p2b pilot report ENTRY... --json` 查看投入与收录，独立试验后加 `--baseline-runs AA --runs AB`。保留作废尝试和返工时间。先核查缺口，和专家分别确认收录、独立复核与复测结果。缺数据时说明哪一项还无法计算。

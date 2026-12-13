@@ -25,6 +25,7 @@ _KIND = {
     "should_pass": "参考解",
     "alt_correct": "另一种合理做法",
     "should_fail": "貌似合理的错答",
+    "wrong_numbers": "数字有误",
 }
 _ACTION = {"return": "退回", "revise": "回应", "approve": "批准"}
 _RESULT = {
@@ -70,6 +71,10 @@ _ISSUE = {
     "ambiguous_quote": "同一引文出现多次，列出的是首处",
     "excluded_from_scoring": "此项已排除计分",
     "personal_preference": "请核实个人偏好是否应计分",
+    "no_decision_rule": "找不到能区分专业判断的必检项。只看偏好或可澄清项无法验证核心能力。",
+    "missing_accepted_alternative": "补一份不同但合格的解法，确认这条判据能接受它",
+    "missing_counterexample": "这条要求还没拒绝过对应错答。试试结论碰巧对、理由却错的答卷",
+    "check_rejection_basis": "错答缺少这条判据的证据位置。若漏交内容无从定位，请注明",
     "inside_only": "只测过应满足的一侧",
     "outside_only": "只测过应拒绝的一侧",
     "unobserved": "尚未触及判据边界",
@@ -151,7 +156,23 @@ def _work(task: Path, report: dict[str, Any]) -> str:
             + escape(_text(context))
             + "</pre></details>"
         )
-    return f'<section class="case"><pre class="brief">{instruction}</pre>{prior}<div class="grid">{docs}</div></section>'
+    brief = f'<pre class="brief">{instruction}</pre>'
+    parts = instruction.split("\n\n", 2)
+    if (
+        (report.get("rationale") or {}).get("synthetic")
+        and len(parts) == 3
+        and parts[1].startswith("“")
+        and parts[1].endswith("”")
+    ):
+        brief = (
+            f'<div class="brief"><pre>{parts[0]}</pre>'
+            f'<p class="claim">{parts[1]}</p>'
+            f"<details><summary>查看交付要求和底稿格式</summary>"
+            f"<pre>{parts[2]}</pre></details></div>"
+        )
+    return (
+        f'<section class="case">{brief}{prior}<div class="grid">{docs}</div></section>'
+    )
 
 
 def _outcome(value: str | None, expected: str) -> str:
@@ -180,6 +201,8 @@ def _samples(task: Path, r: dict[str, Any]) -> str:
                 "独立模型试答" if s["origin"] == "independent_model" else "专家亲写"
             )
             label = provenance + " · " + escape(name)
+        if name == "wrong_numbers":
+            label = _KIND[name]
         expected = s["expected"]
         old = (
             f"<td>{_outcome(before['sample_outcomes'].get(name), expected)}</td>"
@@ -202,6 +225,8 @@ def _samples(task: Path, r: dict[str, Any]) -> str:
             f'<details><summary>{label} <small>答卷和判分位置</small></summary><div class="grid">{"".join(details)}</div><ul class="note">{locations}</ul></details>'
         )
     caption = "对照答卷用于发现判分问题。记录来自这一版的样本校准。"
+    if "fake" in r["judges"]:
+        caption += "专业理由来自预录判断。新的答卷需要另行评审。"
     if before:
         caption += " 退回时一列采用最近一次退回时保存的结果。"
     matrix = f'<figure data-role="primary-visual"><div class="roll"><table><thead><tr><th>答卷</th><th>应当</th>{header}<th>本次判定</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div><figcaption>{caption}</figcaption></figure>'
@@ -236,11 +261,59 @@ def _basis(task: Path, r: dict[str, Any]) -> str:
             for row in c["sources"]
         )
         method = "确定性检查" if c["method"] == "deterministic" else "判断式评分"
+        if c.get("claim_quote"):
+            sources = (
+                f"<blockquote>待审主张 · instruction.md<br>{escape(c['claim_quote'])}</blockquote>"
+                + sources
+            )
         state = "计分" if c["scored"] else "不计分"
+        if c.get("feedback_only"):
+            state = "只给人反馈，不发给 judge"
         rows.append(
             f'<article><h3>{escape(c["statement"])}</h3><div class="meta">{escape(c["id"])} · v{c["version"]}　{_BASIS[c["basis"]]} / {method} / {state}</div><details><summary>核对 {len(c["sources"])} 处依据</summary>{sources}</details></article>'
         )
     return "".join(rows)
+
+
+def _practice(task: Path, report: dict[str, Any]) -> str:
+    """Invite a judgment before revealing the synthetic calibration table."""
+    why = report["rationale"] or {}
+    samples = {s["sample"]: s for s in report["samples"]}
+    if not (
+        why.get("synthetic")
+        and "memo.md" in report["deliverables"]
+        and samples.get("alt_correct", {}).get("kind") == "alt_correct"
+        and samples.get("should_fail", {}).get("kind") == "should_fail"
+    ):
+        return ""
+    names = ["alt_correct", "should_fail"]
+    # Use a stable permutation, independent of the label or the verdict.
+    names.sort(key=lambda name: samples[name]["artifact_sha256"])
+    keep = "甲乙"[names.index("alt_correct")]
+    reject = "甲乙"[names.index("should_fail")]
+    answers = []
+    for label, name in zip("甲乙", names, strict=True):
+        path = bundled_path(task, f"{SAMPLES}/{name}/memo.md")
+        if not path.is_file():
+            return ""
+        answers.append(
+            f"<div><h3>答卷{label}</h3><p>{escape(_text(path).strip())}</p></div>"
+        )
+    choices = "".join(
+        f'<label><input type="radio" name="choice" autocomplete="off" value="{label}"> {label}</label>'
+        for label in ("采用甲", "采用乙", "保留意见")
+    )
+    return f"""<details class="practice">
+<summary>先当一次审题人　<small>比较两份匿名意见，再看评分</small></summary>
+<div class="grid">{"".join(answers)}</div>
+<fieldset><legend>只看论证，你愿意采用哪一份？</legend>
+{choices}
+<p class="meta">选择只在本页显示，不会记录为审批或提交。</p>
+<div class="response" aria-live="polite">
+<p><strong>演练保留{keep}，退回{reject}。</strong> {escape(why["plausible_error"])}</p>
+<p>{escape(why["accepted_alternative"])}</p>
+<p>如果你的判断不同，请指出哪条证据或哪项要求需要再核实。下方可以对照返修前后的记录。</p>
+</div></fieldset></details>"""
 
 
 def _render(task: Path, r: dict[str, Any]) -> str:
@@ -280,12 +353,14 @@ def _render(task: Path, r: dict[str, Any]) -> str:
 <h1>{title}</h1>
 <p class="intro" data-role="essence">请先读委托和材料，想想自己会怎么判断。再看答卷和评分，找出可能被误判的做法。</p>
 {_work(task, r)}
+{_practice(task, r)}
 <details class="fold"{open_panel}><summary>查看命题与复核记录　<small>{len(r["samples"])} 份答卷　·　{len(r["criteria"])} 条判据　·　{problem}</small></summary>
 <section><h2><span class="num">01</span>哪些答卷应该被接受？</h2>{_samples(task, r)}</section>
 <section><h2><span class="num">02</span>专家的判断依据是什么？</h2>{_basis(task, r)}</section>
 <section><h2><span class="num">03</span>交接前还要确认什么？</h2>
 {_issues(r["blockers"])}
 {_issues(r["warnings"]) if r["warnings"] else ""}
+{_issues(r["calibration_gaps"]) if r["calibration_gaps"] else ""}
 <div class="end"><h3>{status}</h3>{action}</div>
 <p data-role="boundary">{limit} 本机批准只记录交接决定。题目是否收录、能否区分目标模型，需要机构另行验证。</p>
 <details><summary>核对本次复核指纹</summary><p>判据与材料</p><code>{r["revision_sha256"]}</code><p>本次复核（含历史）</p><code>{r["digest"]}</code></details>

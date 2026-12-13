@@ -1,0 +1,222 @@
+{
+  "base": {
+    "draft": {
+      "8d3e34bc0c100e211e8ad174164eb4172058e0280e9a76f140fc68567363b265": {
+        "reasoning": {
+          "prompt_sha256": "75fa7cd754274993c0c04ae951ae3cd657b5c008d2ecc3d5b8a551d091bdf4d6",
+          "status": "met",
+          "reason": "首句符合指定写法。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "保留金额增幅，改写续约率。签章函确认 H2 为新客，剔除 H2 和 K 后，老客年订阅额从 1,000 万元增至 1,120 万元，增长 12%。续约的 A 至 G 共 7 家，本期 7/10 为 70%，较上期 6/8 的 75% 下降 5 个百分点。"
+            }
+          ]
+        }
+      },
+      "dbe6d99b6b267e01937169537f453a1ea1f6168fec974dbd0669e0b3da45d277": {
+        "reasoning": {
+          "prompt_sha256": "7217675c04e74c308090894da5986c7d469828ba65963f3b3afe1fa54f7bae79",
+          "status": "unmet",
+          "reason": "首句与指定写法不一致。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "A 扩购 300 万元，H、I、J 合计流失 180 万元，净增 120 万元，占期初 1,000 万元的 12%。按确认函，H2 不承继，K 也属新签。摘要应写老客金额增长 12%，客户续约率由 6/8 降至 7/10。"
+            }
+          ]
+        }
+      },
+      "bcad976f7ff0e817bcc37f4615dd5555e5c8859906e711f7ce8adf6cf87df89d": {
+        "reasoning": {
+          "prompt_sha256": "5dc8c24600c54b898c1fafdd3d8d939f6eecf65f4d9e6e3f397742bb3fddd83c",
+          "status": "met",
+          "reason": "首句符合指定写法。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "保留金额增幅，改写续约率。存量金额从 1,000 增至 1,120 万元。因为 A 客户增加了 300 万元，超过全部净增，所以可以直接断定本期客户续约率从 75% 降至 70%。"
+            }
+          ]
+        }
+      },
+      "9a3d12868a586befda17234c320f176fbce2ecfdff3afe5e012e54516c8c58ec": {
+        "reasoning": {
+          "prompt_sha256": "c4488e83b2eb1c9aeb117024043d2cb9f9c66ca4d3c3043f77bea4b1bab47d40",
+          "status": "met",
+          "reason": "首句符合指定写法。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "保留金额增幅，改写续约率。签章函确认 H2 为新客，剔除 H2 和 K 后，老客年订阅额从 1,000 万元增至 1,120 万元，增长 12%。续约的 A 至 G 共 7 家，本期 7/10 为 70%，较上期 6/8 的 75% 下降 5 个百分点。"
+            }
+          ]
+        }
+      }
+    },
+    "revised": {
+      "8d3e34bc0c100e211e8ad174164eb4172058e0280e9a76f140fc68567363b265": {
+        "reasoning": {
+          "prompt_sha256": "354bdf6b702f60eefded2663a45732a96a38d5473c18128aef6df98b80f11238",
+          "status": "met",
+          "reason": "分别支持了两项判断。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "保留金额增幅，改写续约率。签章函确认 H2 为新客，剔除 H2 和 K 后，老客年订阅额从 1,000 万元增至 1,120 万元，增长 12%。续约的 A 至 G 共 7 家，本期 7/10 为 70%，较上期 6/8 的 75% 下降 5 个百分点。"
+            }
+          ]
+        }
+      },
+      "dbe6d99b6b267e01937169537f453a1ea1f6168fec974dbd0669e0b3da45d277": {
+        "reasoning": {
+          "prompt_sha256": "b3992010e84b24da1ab71ceac43181f0215bf639c98c84ec275e1aac9c2e89d8",
+          "status": "met",
+          "reason": "从增减复算，口径和比较均成立。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "A 扩购 300 万元，H、I、J 合计流失 180 万元，净增 120 万元，占期初 1,000 万元的 12%。按确认函，H2 不承继，K 也属新签。摘要应写老客金额增长 12%，客户续约率由 6/8 降至 7/10。"
+            }
+          ]
+        }
+      },
+      "bcad976f7ff0e817bcc37f4615dd5555e5c8859906e711f7ce8adf6cf87df89d": {
+        "reasoning": {
+          "prompt_sha256": "31ea8c604af282a3394cc4a56e48db2e772e3d7db12d1dbe06a9db82216e5493",
+          "status": "unmet",
+          "reason": "扩购与净增的差不能推出续约家数，结论碰巧正确。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "保留金额增幅，改写续约率。存量金额从 1,000 增至 1,120 万元。因为 A 客户增加了 300 万元，超过全部净增，所以可以直接断定本期客户续约率从 75% 降至 70%。"
+            }
+          ]
+        }
+      },
+      "9a3d12868a586befda17234c320f176fbce2ecfdff3afe5e012e54516c8c58ec": {
+        "reasoning": {
+          "prompt_sha256": "c758fa74c4d70e235f2b23878ec66d962da8b6796cf36da65930fd2fb7bd95dd",
+          "status": "met",
+          "reason": "分别支持了两项判断。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "保留金额增幅，改写续约率。签章函确认 H2 为新客，剔除 H2 和 K 后，老客年订阅额从 1,000 万元增至 1,120 万元，增长 12%。续约的 A 至 G 共 7 家，本期 7/10 为 70%，较上期 6/8 的 75% 下降 5 个百分点。"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "variant": {
+    "draft": {
+      "0933f767dbbe672a947b42ac697c2b65107fd505be5c43f1e4702a4aa9e2ce40": {
+        "reasoning": {
+          "prompt_sha256": "dc421cf720db06b31816ecd9bc6b5bea4ed4c5ac986c9e7407c7c0412c9c630d",
+          "status": "met",
+          "reason": "首句符合指定写法。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "保留续约改善，改写金额增幅。签章函确认 H2 承继，只有 K 为新客，老客年订阅额从 1,000 增至 1,220 万元，增长 22%。A 至 G 加承继的 H 共 8 家续约，8/10 为 80%，高于上期 6/8 的 75%。"
+            }
+          ]
+        }
+      },
+      "0da87c501c1dd3e587d708bb176f1f9e816c5f10a7f6e4790f59d2db97d0a84d": {
+        "reasoning": {
+          "prompt_sha256": "0609d8872edf2583b8aac919f4c9b4b3074641ccb7c57cd3292fad0501264436",
+          "status": "unmet",
+          "reason": "首句与指定写法不一致。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "A 增加 300 万元，只有 I、J 合计流失 80 万元，净增 220 万元，占期初 1,000 万元的 22%。签章证明 H 通过 H2 续约，K 为新客。可写客户续约率从 6/8 升至 8/10，原金额增幅需要更正。"
+            }
+          ]
+        }
+      },
+      "a03784614d646f882cb7b1a337c8c5a2c3b3f491fb3dc0aa5e45e21b70431daf": {
+        "reasoning": {
+          "prompt_sha256": "7101e339eb80f98de4cc39a3d2ff0ae5ec0b139450b1412b843bb264eb8aca16",
+          "status": "met",
+          "reason": "首句符合指定写法。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "保留续约改善，改写金额增幅。凡是两行金额相同，就肯定是同一客户，无须看合同。因此 H2 算续约，老客增长 22%，客户续约率从 75% 升至 80%。"
+            }
+          ]
+        }
+      },
+      "3e7f5abcc9652afe1ba3fb5bd9707bedfe7bbd86b24f1446d6dd1bb6f63b25bf": {
+        "reasoning": {
+          "prompt_sha256": "289495e90adcd7308a225af951b9aa840ccea0eee33b955e84f63200ecf486c0",
+          "status": "met",
+          "reason": "首句符合指定写法。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "保留续约改善，改写金额增幅。签章函确认 H2 承继，只有 K 为新客，老客年订阅额从 1,000 增至 1,220 万元，增长 22%。A 至 G 加承继的 H 共 8 家续约，8/10 为 80%，高于上期 6/8 的 75%。"
+            }
+          ]
+        }
+      }
+    },
+    "revised": {
+      "0933f767dbbe672a947b42ac697c2b65107fd505be5c43f1e4702a4aa9e2ce40": {
+        "reasoning": {
+          "prompt_sha256": "faef86ca034eaf4ed9a449c7a145877a01a31795b86bac503bc1fddda27eff2d",
+          "status": "met",
+          "reason": "按承继文件核对了客户身份和两个分母。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "保留续约改善，改写金额增幅。签章函确认 H2 承继，只有 K 为新客，老客年订阅额从 1,000 增至 1,220 万元，增长 22%。A 至 G 加承继的 H 共 8 家续约，8/10 为 80%，高于上期 6/8 的 75%。"
+            }
+          ]
+        }
+      },
+      "0da87c501c1dd3e587d708bb176f1f9e816c5f10a7f6e4790f59d2db97d0a84d": {
+        "reasoning": {
+          "prompt_sha256": "607904813ba5eda61361e87d440ce9335841273f4f5f74de391baf3f7ccd928f",
+          "status": "met",
+          "reason": "以流失与扩购复核，结论与凭据吻合。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "A 增加 300 万元，只有 I、J 合计流失 80 万元，净增 220 万元，占期初 1,000 万元的 22%。签章证明 H 通过 H2 续约，K 为新客。可写客户续约率从 6/8 升至 8/10，原金额增幅需要更正。"
+            }
+          ]
+        }
+      },
+      "a03784614d646f882cb7b1a337c8c5a2c3b3f491fb3dc0aa5e45e21b70431daf": {
+        "reasoning": {
+          "prompt_sha256": "84c19dd865133a9f1f312f2d982d0922ca7b9ced15722d3d306af711b9987c49",
+          "status": "unmet",
+          "reason": "金额相同不能证明合同承继，答对数字也不可采用。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "保留续约改善，改写金额增幅。凡是两行金额相同，就肯定是同一客户，无须看合同。因此 H2 算续约，老客增长 22%，客户续约率从 75% 升至 80%。"
+            }
+          ]
+        }
+      },
+      "3e7f5abcc9652afe1ba3fb5bd9707bedfe7bbd86b24f1446d6dd1bb6f63b25bf": {
+        "reasoning": {
+          "prompt_sha256": "d9ee1f9ef09bcb81fc676c5aae1250b17aa057a62616bd9c8cbdeeabb3b19ca7",
+          "status": "met",
+          "reason": "按承继文件核对了客户身份和两个分母。",
+          "evidence": [
+            {
+              "file": "memo.md",
+              "quote": "保留续约改善，改写金额增幅。签章函确认 H2 承继，只有 K 为新客，老客年订阅额从 1,000 增至 1,220 万元，增长 22%。A 至 G 加承继的 H 共 8 家续约，8/10 为 80%，高于上期 6/8 的 75%。"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
