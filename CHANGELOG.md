@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.0rc1 · 2026-12-13
+
+- Start with commercial diligence or a paper review. Each offline exercise includes a one-change variant, an anonymous choice before revealing the rubric, and a full replay of a correction. Use `p2b author demo --case repair` for the earlier walkthrough.
+- Compare the private brief with the solver's instruction. Select a verbatim claim for each judged rule when needed. Record optional human feedback and inspect missing counterexamples. Existing frozen criteria retain their scoring behavior.
+- Record expert time, peer review and institution-reported intake locally with `p2b pilot`. Retests use the existing per-task comparison. Family-level yields stay separate from task pass rates.
+- See [candidate checks and limits](docs/release-v0.4.0rc1.md) and [the pilot guide](docs/pilot.en.md).
+
 ## v0.3.1 · 2026-12-13
 
 - Require a current pre-reveal audit for both assignment and trace workflows. Keep the first decision visible in the task and avoid suggesting the answer.
