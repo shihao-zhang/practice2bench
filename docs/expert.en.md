@@ -1,34 +1,50 @@
-# Author your first professional task
+# Find your first task in a piece of work you know
 
-[中文](expert.md) · [Try an offline example](practice.md) · [Commands and file formats](authoring.md)
+[中文](expert.md) · [Offline exercises](practice.md) · [Commands and file formats](authoring.md)
 
-Think of a sentence you once struck from a memo or a paper. The numbers checked out, yet you could not endorse the conclusion. What made you pause? Bring that passage and the material you could use at the time. A review that prevented an error is just as useful as a returned draft.
+Give an agent with terminal access this request.
 
-You can also start with an assignment from an institution. Give an authoring agent the permitted scope, ask it to read `p2b author guide`, and have it conduct the interview in your language. The bundled Skill and synthetic examples are in Chinese. The agent handles files and commands. Your role is to confirm the facts, decide what counts as sound judgment and choose what may be shared. Your agent service sees what you provide to it.
+> Run `p2b author guide` and help me find my first evaluation task in my everyday work. Interview me in English.
 
-## Start from one decision
+From a source checkout, use `uv run --locked p2b author guide`. The Skill and exercises are in Chinese. Your agent can interview you in your language. It handles files, drafts the task and checks sample answers. You confirm the work, exercise professional judgment and decide what may be shared.
 
-**Commercial diligence.** You asked for a new calculation when a customer changed the entity signing a contract. Which record told you whether the underlying buyer had changed? The task could ask an analyst to check two claims for the investment committee and provide a worksheet someone else can verify.
+## Start with whatever you have
 
-**Research review.** You agree with the arithmetic but find that an abstract overstates the evidence. Which observations can support the claim? Ask the reviewer to propose defensible wording and a follow-up test that would settle the remaining question.
+| You might say | How the assistant should respond |
+| --- | --- |
+| “I do empirical research. I have no topic yet.” | Help you pick a familiar deliverable, such as a revised paper for a coauthor. A name is enough to start. |
+| “I only remember a project from last month.” | Confirm the permitted sources and time window, then locate the deliverables and related records. |
+| “An institution sent this diligence assignment and these materials.” | Read the brief and explain who will use the result for which decision. Skip settled questions. No past sessions are required. |
+| “I remember editing a sentence here.” | Reconstruct what a colleague could see just before you stepped in. |
+| “Pick up where we left off.” | Check the current permissions and saved progress, then address the remaining gap. |
 
-Choose one direction. A fresh interviewer should hear your assessment before seeing a candidate solution. Ask one question at a time. Skip anything already answered by the documents.
+**Set the scope first.** You can work from a verbal account, selected documents or an exported session. Say which files may be processed locally and which parts the agent may see. Your agent service sees what you type and what its tools return. Check the recipient and contents before handing anything to another agent or grading service.
 
-1. Who relies on the result, and what could go wrong if they accept it?
-2. Which evidence changes the decision? When should a solver withhold judgment?
-3. What answer gets the conclusion right for the wrong reason? What other approach would you accept?
-4. Change just one condition. Which parts of the judgment must change, and which must hold?
+## What the opening conversation can look like
 
-If reasonable colleagues differ, preserve the conditions behind their views. Include necessary internal policies in the visible materials. Leave stylistic preferences as optional feedback unless they genuinely affect the work.
+Here is a synthetic diligence example.
 
-## Three decisions stay with you
+> **Expert**  I sent a renewal analysis to an investment manager.
+>
+> **Assistant**  My guess is that you assembled the ledger, checked the figures and wrote a summary. What would you change about that sequence?
+>
+> **Expert**  There were two summaries. I sent an update just before the meeting.
+>
+> **Assistant**  A colleague could recommend what to do when the first draft arrived, or deliver a meeting-ready summary with a worksheet. Which assignment would you give them?
 
-- **Scope.** Compare the private work brief with the exact assignment the solver will receive. Check the inputs, deliverables and permission to disclose them before confirmation.
-- **Criteria.** Review the claim, citations, plausible error and alternative solution. Approve a passage for a judge only after checking what the preview includes.
-- **Revision.** When a sound alternative fails, identify the offending rule. After revising it, retry the original counterexample and use a fresh answer to check that the change holds.
+For the first task, keep later evidence private. For the second, check which versions were available before the meeting. You may see up to three candidate tasks. You can combine them, choose a different direction or stop with a list of missing material.
 
-If you already have a candidate solution, keep it sealed until the first rubric is recorded. If you start with trial answers, have a different person hold them during the interview. Document whether later requirements could have been inferred from the original materials.
+The same approach works in research. A paper draft and two tables might support a review for the editor or a plan for the next experiment. Start with the work you would delegate to a peer.
 
-A peer should see only the solver copy on the first attempt. Disclose the reviewer copy separately. Keep the private review page with the author. The institution retains control over intake, difficulty and payment. Record effort and unresolved disagreements before running a fresh comparison on frozen tasks.
+## Decisions that need your judgment
 
-[Review and handoff](submission.md) · [Institutional pilot](pilot.en.md)
+1. **Could a peer take this on?** Compare the private brief with the exact assignment, inputs and deliverables the solver will see. Add any necessary internal rules. Confirm the work before creating the task pack.
+2. **What would you do with the evidence available then?** A fresh interviewer receives only the approved interview bundle and records your first answer in your own words. Keep candidate solutions and trial answers sealed. Record any earlier prompts, prior exposure or limits on session isolation.
+3. **What would change your mind?** After your first answer, discuss what a model might miss. Which rationale would you reject even if the conclusion were right? What other approach would you accept? Change one fact and identify what should change and what should stay the same.
+4. **Would you use this submission?** Review anonymous answers before seeing machine judgments. If a sound alternative fails or a flawed answer passes, check the assignment, criterion, sample label and grading process. Keep style preferences as feedback. Recheck the original submissions and then a fresh answer.
+
+Peers first receive only `solver/`. Once they have tried the assignment independently, share `reviewer/` separately. The private review page includes answers and author notes. Formal handoff requires human approval. The institution controls difficulty, intake and payment. Testing whether a task separates target models takes fresh attempts that played no role in revision. [Review and handoff](submission.md) · [Institutional pilot](pilot.en.md)
+
+## Try a synthetic exercise
+
+After installation, run `p2b author demo` for diligence or `p2b author demo --case research` for a hydrology review. Open the resulting `review.html`. Read the materials, make your own decision and compare anonymous submissions. These offline exercises use recorded judgments and require no model account. [Exercises and single-change variants](practice.md) · [Authoring Skill](../skills/p2b-author/SKILL.md)

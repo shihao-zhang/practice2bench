@@ -339,8 +339,8 @@ def _render(task: Path, r: dict[str, Any]) -> str:
     if rationale.get("synthetic"):
         invitation = """<details class="start"><summary>换一份自己的委托，从哪里开始？</summary>
 <p>将下面这段话交给能调用本机终端的出题助手。只提供获准使用的材料。首次在源码目录试用时，用 <code>uv run --locked p2b</code> 代替 <code>p2b</code>。</p>
-<blockquote>请先运行 <code>p2b author guide</code>，按它陪我出一道题。先听我讲一件工作，复述你的理解，指出最值得核实的一件事。每次只问一个会改变判断的问题。等我确认后再制作题目，所有文件留在私有目录。未经同意不要外发、代我批准或扫描其他项目。</blockquote>
-<p>如果暂时说不清从哪里开始，就先讲一次你发现交付看起来没问题，却仍决定退回或叫停的经历。</p></details>"""
+<blockquote>先运行 <code>p2b author guide</code>，从我平时的工作里帮我找第一道题。</blockquote>
+<p>可以只说一份交付物和它的接收人。助手会帮你还原过程，先由你纠正或补充。查资料前请指定允许使用的范围。</p></details>"""
     return f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
