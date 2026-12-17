@@ -11,11 +11,13 @@ from practice2bench.resources import resource
 
 from .author import author_context, reveal
 from .coverage import calibrate
+from .disclosure import Disclosure
 from .handoff import export_pack, inspect_export
 from .pack import init_pack, validate_pack
 from .preflight import preflight, review_submission
 from .review import resolve_task
 from .transcript import audit_transcript
+from .triage import triage
 from .work import author_status, confirm_work, prepare_work
 
 
@@ -28,6 +30,8 @@ def _guide(args: argparse.Namespace) -> dict[str, Any] | str:
 
         if args.schema == "rationale":
             return Rationale.model_json_schema()
+        if args.schema == "disclosure":
+            return Disclosure.model_json_schema()
 
         return (
             WorkBrief.model_json_schema()
@@ -68,7 +72,7 @@ def _demo(args: argparse.Namespace) -> dict[str, Any] | str:
         return result
     return (
         "合成演练已完成 · 等待人工复核\n"
-        "先独立判断，再展开复核记录，看看哪份答案被误拒、哪条理由站不住脚。\n"
+        "请先看委托和材料，记下你的判断，再比较答卷和复核记录。\n"
         f"请打开本机审题页 {result['html']}\n"
         "仅离线重放，未调用模型、批准或提交题目。"
     )
@@ -104,6 +108,7 @@ def _audit(args: argparse.Namespace) -> dict[str, Any]:
         harness=args.harness,
         session_id=args.session_id,
         author_session_id=args.author_session_id,
+        disclosure=args.disclosure,
     )
 
 
@@ -121,6 +126,16 @@ def _calibrate(args: argparse.Namespace) -> dict[str, Any]:
 def _review(args: argparse.Namespace) -> dict[str, Any]:
     return resolve_task(
         args.task_dir, args.resolve, decision=args.decision, criteria=args.criterion
+    )
+
+
+def _triage(args: argparse.Namespace) -> dict[str, Any]:
+    return triage(
+        args.task_dir,
+        seed=args.seed,
+        reveal=args.reveal,
+        plan=args.plan,
+        digest=args.digest,
     )
 
 
@@ -216,6 +231,22 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
         help="Write a new private Chinese review page outside the task",
     )
     pre.set_defaults(handler=_preflight)
+    sample_review = actions.add_parser(
+        "triage", help="Review numbered answers before revealing calibration evidence"
+    )
+    sample_review.add_argument("task_dir", type=Path)
+    sample_review.add_argument("--seed", help="Reuse the random seed from the plan")
+    mode = sample_review.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--plan", action="store_true", help="Show counts and sizes only (default)"
+    )
+    mode.add_argument(
+        "--digest", help="Show the numbered answers from the approved plan"
+    )
+    mode.add_argument(
+        "--reveal", metavar="DIGEST", help="Reveal evidence after the expert responds"
+    )
+    sample_review.set_defaults(handler=_triage)
     review = actions.add_parser(
         "review", help="Record an explicit human decision on a preflight digest"
     )
@@ -322,7 +353,7 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     )
     guide_mode.add_argument(
         "--schema",
-        choices=("brief", "criteria", "rationale"),
+        choices=("brief", "criteria", "rationale", "disclosure"),
         help="Print an authoring schema",
     )
     guide.set_defaults(handler=_guide)
@@ -407,6 +438,11 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     )
     audit.add_argument("task_dir", type=Path)
     audit.add_argument("transcript", type=Path)
+    audit.add_argument(
+        "--disclosure",
+        type=Path,
+        help="Private record of prior prompts, first answer and criterion sources",
+    )
     audit.add_argument("--format", choices=["auto", "text", "jsonl"], default="auto")
     audit.add_argument(
         "--harness", help="read a native transcript using this harness's importer"

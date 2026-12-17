@@ -284,6 +284,8 @@ def _selected(
     if args.work_command == "timeline":
         if args.after < 0:
             raise ValueError("Use a nonnegative --after value.")
+        if any(not phrase.strip() or "\0" in phrase for phrase in args.contains or ()):
+            raise ValueError("Use a nonblank literal for each --contains option.")
     elif not args.source or not re.fullmatch("[0-9a-f]{64}", args.source):
         raise ValueError("Provide the source digest from work timeline.")
     if args.work_command == "show" and bool(args.seq) == args.summary:
@@ -296,7 +298,7 @@ def _selected(
             "summary_current": bool(
                 entry.summary and entry.summary.source_sha256 == source
             ),
-            **timeline(episode, args.after),
+            **timeline(episode, args.after, contains=args.contains),
         }
     if source != args.source:
         raise ValueError("Source digest changed or missing. Repeat work timeline.")

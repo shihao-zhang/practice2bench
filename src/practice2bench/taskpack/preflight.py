@@ -9,6 +9,7 @@ from typing import Any
 
 from .coverage import COVERAGE, boundary_view
 from .deliverables import read_deliverables
+from .disclosure import disclosure_summary
 from .models import Anchor, Criterion
 from .pack import MATERIALS, read_criteria, read_state, read_task, validate_pack
 from .samples import SAMPLES, sample_digest
@@ -21,7 +22,7 @@ from .storage import (
     tree,
     write_json,
 )
-from .submission import Decision, Rationale, ReviewEntry, ReviewHistory
+from .submission import Decision, Rationale, ReviewedSample, ReviewEntry, ReviewHistory
 
 HISTORY = "p2b/submission-reviews.json"
 RATIONALE = "p2b/rationale.json"
@@ -29,6 +30,25 @@ RATIONALE = "p2b/rationale.json"
 
 def _review_digest(evidence: str, entries: list[dict[str, Any]]) -> str:
     return fingerprint({"evidence": evidence, "entries": entries})
+
+
+def matched_return_outcomes(report: dict[str, Any]) -> dict[str, str | None]:
+    """Compare only the same answer and expectation at the most recent return."""
+    previous = next(
+        (h for h in reversed(report["history"]) if h["decision"] == "return"), None
+    )
+    if not previous:
+        return {}
+    evidence = previous.get("sample_evidence", {})
+    return {
+        sample["sample"]: previous["sample_outcomes"][sample["sample"]]
+        for sample in report["samples"]
+        if evidence.get(sample["sample"])
+        == {
+            "artifact_sha256": sample["artifact_sha256"],
+            "expected": sample["expected"],
+        }
+    }
 
 
 def _history(task: Path, task_id: str) -> ReviewHistory:
@@ -123,6 +143,7 @@ def _samples(
             continue
         directory = bundled_path(task, f"{SAMPLES}/{name}")
         files = {member for member, _ in tree(directory)}
+        artifact = sample_digest(directory)
         if files != contract:
             blockers.append(f"sample_delivery_mismatch:{name}")
         item = observed.get(name)
@@ -134,7 +155,7 @@ def _samples(
                 item["task_revision"] != frozen["revision_sha256"]
                 or item["task_id"] != frozen["id"]
                 or item["side"] != ("outside" if expected == "valid_fail" else "inside")
-                or item["artifact_sha256"] != sample_digest(directory)
+                or item["artifact_sha256"] != artifact
             ):
                 raise ValueError(
                     f"Invalid calibration receipt for {name}. Recalibrate the task."
@@ -151,7 +172,7 @@ def _samples(
                 "expected": expected,
                 "outcome": item["outcome"] if item else None,
                 "evidence": item["evidence"] if item else {},
-                "artifact_sha256": sample_digest(directory),
+                "artifact_sha256": artifact,
             }
         )
     if any(name not in sources for name in observed):
@@ -170,6 +191,9 @@ def _snapshot(task: Path) -> dict[str, Any]:
     view = boundary_view(task, frozen)
     blockers: list[str] = []
     warnings: list[str] = list(view["warnings"])
+    disclosure = disclosure_summary(state)
+    if disclosure and disclosure["status"] != "no_echo_detected":
+        warnings.append("disclosure:" + disclosure["status"])
     if not frozen["scoring_eligible"]:
         blockers.append("ineligible_task")
     for review in reversed(state.get("task_reviews", [])):
@@ -235,6 +259,7 @@ def _snapshot(task: Path) -> dict[str, Any]:
         "test_point": meta.test_point,
         "difficulty_source": meta.difficulty_source,
         "audit": frozen["interview_audit"],
+        **({"disclosure": disclosure} if disclosure else {}),
         "deliverables": read_deliverables(task),
         "criteria": criteria,
         "samples": samples,
@@ -367,6 +392,12 @@ def review_submission(
                 criterion=criterion,
                 revision_sha256=current["revision_sha256"],
                 sample_outcomes={x["sample"]: x["outcome"] for x in current["samples"]},
+                sample_evidence={
+                    x["sample"]: ReviewedSample(
+                        artifact_sha256=x["artifact_sha256"], expected=x["expected"]
+                    )
+                    for x in current["samples"]
+                },
                 reviewed_sha256=expected,
                 evidence_sha256=current["evidence_sha256"],
             )

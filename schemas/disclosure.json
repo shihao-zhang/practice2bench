@@ -1,0 +1,84 @@
+{
+  "$defs": {
+    "Entry": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "enum": [
+            "assistant_shown",
+            "expert",
+            "private_note"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "text"
+      ],
+      "title": "Entry",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Private input, one entry per relevant excerpt in chronological order.",
+  "properties": {
+    "entries": {
+      "items": {
+        "$ref": "#/$defs/Entry"
+      },
+      "title": "Entries",
+      "type": "array"
+    },
+    "initial_answer": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Initial Answer",
+      "type": "string"
+    },
+    "first_user_is_handoff": {
+      "default": false,
+      "title": "First User Is Handoff",
+      "type": "boolean"
+    },
+    "prior_exposure": {
+      "default": "unknown",
+      "enum": [
+        "none",
+        "prompted",
+        "unknown"
+      ],
+      "title": "Prior Exposure",
+      "type": "string"
+    },
+    "criterion_sources": {
+      "patternProperties": {
+        "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$": {
+          "enum": [
+            "expert_earlier",
+            "assistant_prompt",
+            "first_answer",
+            "followup",
+            "unknown"
+          ],
+          "type": "string"
+        }
+      },
+      "title": "Criterion Sources",
+      "type": "object"
+    }
+  },
+  "required": [
+    "entries",
+    "initial_answer"
+  ],
+  "title": "Disclosure",
+  "type": "object"
+}

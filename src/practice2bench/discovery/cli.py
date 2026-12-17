@@ -74,6 +74,16 @@ def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     timeline.add_argument(
         "--after", type=int, default=0, help="Page after this event number"
     )
+    timeline.add_argument(
+        "--contains",
+        metavar="TEXT",
+        action="append",
+        help=(
+            "Return matching event numbers on this page for an approved neutral "
+            "phrase (case-insensitive literal, repeat to match any). Obtain permission "
+            "to read the full file locally and disclose matches to the current agent."
+        ),
+    )
 
     describe = command(
         "describe", "Save a private description of a selected source version"

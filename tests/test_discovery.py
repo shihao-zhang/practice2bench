@@ -13,6 +13,8 @@ import pytest
 
 from practice2bench.cli import dispatch, main
 from practice2bench.discovery.models import WorkList, private_file, project_id
+from practice2bench.discovery.sources import timeline as event_timeline
+from practice2bench.episode.models import Episode
 from practice2bench.taskpack.storage import load_json
 
 ROOT = Path(__file__).parents[1]
@@ -72,6 +74,22 @@ def test_inventory_and_precise_output(tmp_path, adapter, name, monkeypatch):
     assert line["source_sha256"] == digest
     assert "R03" not in str(line) and "private title" not in str(line)
     assert line["suggested_seqs"] and not any("text" in row for row in line["timeline"])
+    matches = work(
+        project,
+        "timeline",
+        "--id",
+        key,
+        "--contains",
+        "r03",
+        "--contains",
+        "报销制度.MD",
+        "--contains",
+        "R03",
+    )
+    assert matches == {**line, "matched_seqs": [1, 3, 9, 10, 11]}
+    # The invoice number only occurs in a tool result.
+    hidden = work(project, "timeline", "--id", key, "--contains", "SYN007")
+    assert hidden == {**line, "matched_seqs": []}
     show = ("show", "--id", key, "--source", digest, "--recipient", "test")
     request = (*show, "--seq", 12, "--seq", 10, "--seq", 12)
     preview = work(project, *request)
@@ -138,7 +156,14 @@ def test_review_handoff_and_independent_spot_check(tmp_path, monkeypatch):
     assert timeline["suggested_seqs"] == [1, 3, 5, 7, 9, 10]
     assert timeline["spot_check_seq"] not in timeline["suggested_seqs"]
     assert "摘要" not in str(timeline)
-    read = ("show", "--id", key, "--recipient", "author", "--seq", 1, "--seq", 7)
+    assert "matched_seqs" not in timeline
+    before = ledger(tmp_path).read_bytes()
+    located = work(tmp_path, "timeline", "--id", key, "--contains", "上会")
+    assert located == {**timeline, "matched_seqs": [1, 7]}
+    assert "上会" not in str(located)
+    assert ledger(tmp_path).read_bytes() == before
+    choices = [arg for n in located["matched_seqs"] for arg in ("--seq", n)]
+    read = ("show", "--id", key, "--recipient", "author", *choices)
     with monkeypatch.context() as guard:
         guard.setattr(
             "practice2bench.discovery.project.read_episode",
@@ -146,9 +171,56 @@ def test_review_handoff_and_independent_spot_check(tmp_path, monkeypatch):
         )
         with pytest.raises(ValueError, match="digest"):
             work(tmp_path, *read)
+        for blank in ("", "  ", "\t"):
+            with pytest.raises(ValueError, match="nonblank"):
+                work(
+                    tmp_path,
+                    "timeline",
+                    "--id",
+                    key,
+                    "--contains",
+                    "上会",
+                    "--contains",
+                    blank,
+                )
     out = confirm(tmp_path, *read, "--source", timeline["source_sha256"])
     assert "管理层的初稿" in out["items"][0]["text"]
     assert "复算表" in out["items"][1]["text"] and "字号" not in str(out)
+
+
+def test_contains_matches_only_visible_event_fields_as_casefolded_literals():
+    records = [
+        {"kind": "user_message", "text": "Visit Hauptstraße"},
+        {"kind": "assistant_message", "text": "Draft [A]"},
+        {"kind": "intervention", "text": "Recheck Straße and [A]"},
+        {"kind": "file_effect", "path": "drafts/Straße.md", "op": "edit"},
+        {"kind": "tool_call", "name": "Straße", "arguments": "[A]"},
+        {"kind": "tool_result", "output": "Straße [A]"},
+        {"kind": "raw", "record": {"preview": "Straße [A]"}},
+    ]
+    episode = Episode.model_validate(
+        {
+            "episode_id": "synthetic",
+            "source": {"sha256": "a" * 64},
+            "started_at": None,
+            "events": [
+                {"seq": i * 2, "ts": None, **row} for i, row in enumerate(records, 1)
+            ],
+        }
+    )
+    plain = event_timeline(episode)
+    assert event_timeline(episode, contains=["STRASSE", "[a]"]) == {
+        **plain,
+        "matched_seqs": [2, 4, 6, 8],
+    }
+    assert event_timeline(episode, contains=[".*", "edit", "preview"]) == {
+        **plain,
+        "matched_seqs": [],
+    }
+    assert event_timeline(episode, contains=["drafts/strasse.MD"]) == {
+        **plain,
+        "matched_seqs": [8],
+    }
 
 
 def test_paging_keeps_one_bounded_proposal_and_a_spot_check(tmp_path):
@@ -168,6 +240,15 @@ def test_paging_keeps_one_bounded_proposal_and_a_spot_check(tmp_path):
     assert len(page["suggested_seqs"]) <= 9
     assert page["spot_check_seq"] not in page["suggested_seqs"]
     assert page["spot_check_seq"] % 2
+    search = ("timeline", "--id", key, "--contains", "上会")
+    first = work(tmp_path, *search)
+    second = work(tmp_path, *search, "--after", first["next_after"])
+    assert first == {
+        **page,
+        "matched_seqs": [n for n in range(1, 101) if n % 10 in (1, 7)],
+    }
+    assert second == {**rest, "matched_seqs": [101, 107, 111, 117]}
+    assert work(tmp_path, *search, "--after", 120)["matched_seqs"] == []
 
 
 def test_note_and_summary_explicit_review(tmp_path, monkeypatch):

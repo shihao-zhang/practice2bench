@@ -149,6 +149,26 @@ def _prepare(target: Path, variant: bool) -> str:
         target / "interview.txt",
         "合成访谈，角色均为模拟。\n" + workshop["interview"] + "\n",
     )
+    # The approved claim was shown in the assignment. The deliberately flawed
+    # rubric stayed private. Neither the worksheet contract nor the draft's
+    # first-sentence rule has an attributed author in the interview.
+    first_reply = next(
+        line.removeprefix("模拟专家答，")
+        for line in workshop["interview"].splitlines()
+        if line.startswith("模拟专家答，")
+    )
+    write_json(
+        target / "disclosure.json",
+        {
+            "entries": [
+                {"source": "assistant_shown", "text": claim},
+                {"source": "private_note", "text": scenario["draft"]},
+            ],
+            "initial_answer": first_reply,
+            "prior_exposure": "unknown",
+            "criterion_sources": {"numbers": "unknown", "reasoning": "unknown"},
+        },
+    )
     write_json(
         target / "rationale.json",
         {

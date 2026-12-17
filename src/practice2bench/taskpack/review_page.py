@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .pack import MATERIALS, read_state
-from .preflight import preflight
+from .preflight import matched_return_outcomes, preflight
 from .samples import SAMPLES
 from .storage import bundled_path, load_json
 
@@ -40,6 +40,20 @@ _BASIS = {
     "hard_constraint": "硬约束",
     "org_convention": "机构约定",
     "personal_preference": "个人偏好",
+}
+_DISCLOSURE = {
+    "discovery_echo": "访谈中重现了先前展示的提示，请核对出现顺序",
+    "prompted": "记录中有提示，请核对判据出处",
+    "private_overlap": "访谈与私有草稿有重合，请核对交接范围",
+    "unknown": "提示记录或可比文字不足",
+    "no_echo_detected": "未检出已展示提示的文字重合",
+}
+_ORIGIN = {
+    "expert_earlier": "专家在选题时已提出",
+    "assistant_prompt": "助手先提示",
+    "first_answer": "专家第一答",
+    "followup": "后续追问",
+    "unknown": "待核实",
 }
 _RATIONALE = {
     "plausible_error": "容易犯的错",
@@ -89,7 +103,9 @@ def _issues(issues: list[str]) -> str:
     for note in issues:
         key, _, detail = note.partition(":")
         text = _ISSUE.get(key, key)
-        if detail:
+        if key == "disclosure":
+            text = "初判前的提示 · " + _DISCLOSURE.get(detail, detail)
+        elif detail:
             text += " · " + _KIND.get(detail, detail)
         items.append(f"<li>{escape(text)}</li>")
     return (
@@ -190,6 +206,7 @@ def _samples(task: Path, r: dict[str, Any]) -> str:
         (h for h in reversed(r["history"]) if h["decision"] == "return"), None
     )
     header = "<th>退回时</th>" if before else ""
+    previous = matched_return_outcomes(r)
     rows = []
     answers = []
     order = ["should_pass", "alt_correct", "should_fail"]
@@ -204,11 +221,12 @@ def _samples(task: Path, r: dict[str, Any]) -> str:
         if name == "wrong_numbers":
             label = _KIND[name]
         expected = s["expected"]
-        old = (
-            f"<td>{_outcome(before['sample_outcomes'].get(name), expected)}</td>"
-            if before
-            else ""
-        )
+        old = ""
+        if before:
+            outcome = (
+                _outcome(previous[name], expected) if name in previous else "不可比较"
+            )
+            old = f"<td>{outcome}</td>"
         rows.append(
             f"<tr><td>{label}</td><td>{_RESULT[expected]}</td>{old}<td>{_outcome(s['outcome'], expected)}</td></tr>"
         )
@@ -228,7 +246,7 @@ def _samples(task: Path, r: dict[str, Any]) -> str:
     if "fake" in r["judges"]:
         caption += "专业理由来自预录判断。新的答卷需要另行评审。"
     if before:
-        caption += " 退回时一列采用最近一次退回时保存的结果。"
+        caption += " 只对照最近一次退回时名称、内容和预期都相同的答卷。历史记录缺证时标为不可比较。"
     matrix = f'<figure data-role="primary-visual"><div class="roll"><table><thead><tr><th>答卷</th><th>应当</th>{header}<th>本次判定</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div><figcaption>{caption}</figcaption></figure>'
     history = "".join(
         f"<p><b>{_ACTION[h['decision']]}</b>　{escape(h['note'])}</p>"
@@ -239,8 +257,53 @@ def _samples(task: Path, r: dict[str, Any]) -> str:
     )
 
 
+def _initial_judgment(report: dict[str, Any]) -> str:
+    """Describe evidence strength without including private excerpts."""
+    summary = report.get("disclosure")
+    if not summary:
+        return '<p class="meta">这份题包没有单独记录第一答和此前的提示。</p>'
+    basis = {
+        "user_message": "与记录中首条专家发言一致",
+        "labeled_text": "与文本中标明的首条专家发言一致",
+        "declared_excerpt": "仅核对摘录，发言人和顺序待确认",
+    }[summary["initial_answer_basis"]]
+    exposure = {
+        "none": "自报未受提示",
+        "prompted": "自报受过提示",
+        "unknown": "尚未确认",
+    }
+    audit = {
+        "clean": "未检出候选终稿的独有片段",
+        "no_comparable_fragments": "没有可供比对的终稿片段",
+        "contaminated": "发现疑似终稿泄漏",
+    }.get(report["audit"], "终稿比对尚待核实")
+    echo = "第一答重现了先前提示。" if summary["initial_answer_echo"] else ""
+    handoff = "已跳过开头的交接消息。" if summary["skipped_handoff"] else ""
+    return f"""<aside class="brief" data-role="first-judgment">
+<h3>第一答与提示</h3>
+<p>{basis}。{handoff}先前是否受提示，{exposure[summary["prior_exposure"]]}。</p>
+<p>{_DISCLOSURE[summary["status"]]}。{echo}{audit}。</p>
+<p class="meta">比对 {summary["compared_fragments"]} 段文字，已展示提示命中 {summary["shown_matches"]} 段，私有草稿命中 {summary["private_matches"]} 段。改述和未记录的提示可能漏检，文字重合也不能说明专家改了判断。</p></aside>"""
+
+
+def _origin(criterion: dict[str, Any], report: dict[str, Any]) -> str:
+    origins = report.get("disclosure", {}).get("criterion_sources", {})
+    origin = _ORIGIN[origins.get(criterion["id"], "unknown")]
+    timing = ""
+    if criterion["drafted_after_reveal"]:
+        availability = {
+            "yes": "当时已有依据",
+            "no": "当时没有依据",
+            "unknown": "依据时点待核实",
+        }
+        timing = " · 揭开后新增或修改 · " + availability.get(
+            criterion["basis_available_at_t0"], "依据时点待核实"
+        )
+    return f'<p class="meta">首次提出 · {origin}{timing}</p>'
+
+
 def _basis(task: Path, r: dict[str, Any]) -> str:
-    rows = []
+    rows = [_initial_judgment(r)]
     if r["rationale"]:
         rows.append(
             "<dl>"
@@ -270,7 +333,8 @@ def _basis(task: Path, r: dict[str, Any]) -> str:
         if c.get("feedback_only"):
             state = "只给人反馈，不发给 judge"
         rows.append(
-            f'<article><h3>{escape(c["statement"])}</h3><div class="meta">{escape(c["id"])} · v{c["version"]}　{_BASIS[c["basis"]]} / {method} / {state}</div><details><summary>核对 {len(c["sources"])} 处依据</summary>{sources}</details></article>'
+            f'<article><h3>{escape(c["statement"])}</h3><div class="meta">{escape(c["id"])} · v{c["version"]}　{_BASIS[c["basis"]]} / {method} / {state}</div>'
+            f"{_origin(c, r)}<details><summary>核对 {len(c['sources'])} 处依据</summary>{sources}</details></article>"
         )
     return "".join(rows)
 
@@ -301,12 +365,12 @@ def _practice(task: Path, report: dict[str, Any]) -> str:
         )
     choices = "".join(
         f'<label><input type="radio" name="choice" autocomplete="off" value="{label}"> {label}</label>'
-        for label in ("采用甲", "采用乙", "保留意见")
+        for label in ("只采用甲", "只采用乙", "都能采用", "都要退回", "还缺证据")
     )
     return f"""<details class="practice">
 <summary>先当一次审题人　<small>比较两份匿名意见，再看评分</small></summary>
 <div class="grid">{"".join(answers)}</div>
-<fieldset><legend>只看论证，你愿意采用哪一份？</legend>
+<fieldset><legend>只看论证，这两份意见你会怎么处理？</legend>
 {choices}
 <p class="meta">选择只在本页显示，不会记录为审批或提交。</p>
 <div class="response" aria-live="polite">
@@ -351,7 +415,7 @@ def _render(task: Path, r: dict[str, Any]) -> str:
 <main id="case">
 <div class="line"><div class="eyebrow">{scope}　/　{escape(r["id"])}</div><span class="tag">{status}</span></div>
 <h1>{title}</h1>
-<p class="intro" data-role="essence">请先读委托和材料，想想自己会怎么判断。再看答卷和评分，找出可能被误判的做法。</p>
+<p class="intro" data-role="essence">先读委托和材料，记下自己的判断和依据。再比较答卷，看看你和审题人在哪些地方意见不同。</p>
 {_work(task, r)}
 {_practice(task, r)}
 <details class="fold"{open_panel}><summary>查看命题与复核记录　<small>{len(r["samples"])} 份答卷　·　{len(r["criteria"])} 条判据　·　{problem}</small></summary>

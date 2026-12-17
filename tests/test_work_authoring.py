@@ -50,7 +50,7 @@ def confirm(
     note="Synthetic handoff owner explicitly confirms the assignment and evidence.",
 ):
     task = work.parent / "task"
-    cli(
+    confirmed = cli(
         "author",
         "confirm",
         work,
@@ -61,6 +61,16 @@ def confirm(
         "--digest",
         result["digest"],
     )
+    if confirmed["stage"] == "blind_interview":
+        step = confirmed["next"]
+        assert cli("author", "status", task)["next"] == step
+        args = [str(task) if x == "TASK" else x for x in step.split()]
+        preview = cli(*args)
+        assert preview["recipient"] == "SERVICE" and "interview_prompt_bytes" in preview
+        assert {"episode_excerpt", "failed_output", "final_candidate"}.isdisjoint(
+            item["role"] for item in preview["items"]
+        )
+        assert all(item["scope"] == "complete" for item in preview["items"])
     return task
 
 

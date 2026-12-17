@@ -22,17 +22,33 @@ p2b work list --project examples/discovery --json
 
 The list uses file metadata and project-local aliases. Copy `entries[0].id` as `ID`. **The next step reads the entire chosen session locally.** Use an already trimmed export if local access is partial.
 
+假设专家说“我记得当时说过上会”，并同意本机读取这份完整记录、查找“上会”，让当前助手知道哪些编号含有这个词。先定位编号，再由专家决定能否展示这两段。若只同意看时间线，省略 `--contains 上会`。
+
+Suppose the expert remembers saying “上会” (going to the meeting). They allow a full local read, a search for that phrase and disclosure of the matching event numbers to the current agent. Ask separately before sharing any excerpts. Omit `--contains 上会` if only the timeline is authorized.
+
 ~~~sh
-p2b work timeline --project examples/discovery --id ID --json
+p2b work timeline --project examples/discovery --id ID --contains 上会 --json
+~~~
+
+这份合成记录返回 `matched_seqs: [1, 7]`。核实这两个编号、展示长度和接收方后再继续。取 `source_sha256` 作为 `SHA`，把 `SERVICE` 换成实际接收方。
+
+The synthetic timeline returns `matched_seqs: [1, 7]`. Review those two positions, the excerpt length and the recipient. Use `source_sha256` as `SHA` and replace `SERVICE` with the intended recipient.
+
+~~~sh
 p2b work show --project examples/discovery --id ID --source SHA --seq 1 --seq 7 --recipient SERVICE --plan --json
 p2b work show --project examples/discovery --id ID --source SHA --seq 1 --seq 7 --recipient SERVICE --digest DIGEST --json
 ~~~
 
-- 取 `source_sha256` 作为 `SHA`，把 `SERVICE` 换成实际接收方。时间线只给日期、编号和类型等元数据，每页最多 100 条。用 `--after NEXT` 传回 `next_after` 继续。`suggested_seqs` 分散抽取用户发言和产出位置等，`spot_check_seq` 另留一条供抽查，可能为空。发言多不代表专家纠正了很多次。
+- **定位范围。** 时间线每页最多 100 条。用 `--after NEXT` 传回 `next_after` 继续。`--contains` 按字面匹配消息、介入文字和相对文件名，忽略大小写。重复指定时匹配任一词，每个编号只列一次。只给当前页的命中编号，不输出搜索词、正文或路径，不查工具参数、工具结果和原始事件。`suggested_seqs` 仍按位置抽取，`spot_check_seq` 另留一条供抽查，可能为空。
+- **搜索也会透露信息。** 只用专家已说过且同意查询的中性词。不要尝试猜测敏感词、答案或判据。p2b 不保存查询词和命中清单，终端历史或助手工具记录可能保留命令。
 - `show --plan` 会在本机复核来源、文件内容和版本，只显示编号、截断、字节数与接收方等。确认后才向标准输出写选好的文字或相对文件名。工具结果和命令参数不能选。消息会合并空白，默认每条 80 个字符，`--preview-chars` 可设 1 至 240。编号相同只取一次。
-- 这两条摘录里，投资经理一开始只有初稿，上会前才拿到台账和交接记录。先请专家辨认“两次交付分别要给谁做什么”，再选收到初稿时给处理意见，或资料到齐后交摘要和复算表。前者不能偷用后来才到的附件。标题、字号和封面的修改再多，也不能据此推断专业难度。[完整交付示例](../examples/diligence/brief.yaml)
+- **这两条记录只能确认两次请求。** 拿到 1 和 7 后可以问“我看到初稿阶段和上会前两次请求，实际交付了几版？”要委托收到初稿时给意见，还得核实初稿原文。要委托上会前交摘要和复算表，还得核实当时可用的台账和交接件。先取得这些材料的使用许可，再写[委托](../examples/diligence/brief.yaml)。线索不足时请专家确认是否再看一段，不能自行扩大范围。
 
-Use the timeline's `source_sha256` as `SHA` and the intended recipient as `SERVICE`. Continue with `--after NEXT` using `next_after`. The proposal samples positions across the session and leaves a separate spot check when possible. Neither implies that the expert intervened. Previewing rechecks the file locally. Only the approved operation prints the selected message excerpts or file names. Messages normalize whitespace. Set `--preview-chars` to 1–240 characters per event, default 80. This example separates an early draft decision from a later meeting-ready memo. Freeze just the inputs available at the selected moment.
+Each page holds up to 100 events. Continue with `--after NEXT` using `next_after`. Repeat `--contains` to match any literal phrase, ignoring case. Only messages, intervention text and relative file names are searched. Tool arguments, tool results and raw events are excluded. The extra field lists matching positions once per event on the current page. The positional suggestions and separate spot check stay unchanged.
+
+Even the presence of a phrase can be sensitive. Use only neutral phrases the expert has already supplied and explicitly approved for this search. Never probe for secrets, answers or rubric details. p2b does not store searches or hits. Shell history and agent tools may log the command.
+
+Previewing rechecks the file locally. Only the approved operation prints the selected message excerpts or relative file names. Messages normalize whitespace. Set `--preview-chars` to 1–240 characters per event, default 80. Events 1 and 7 establish two requests. Ask how many versions were actually delivered. For an early decision, verify the original draft. For a meeting-ready memo, confirm which ledger and handoff records were available. Obtain permission before using those materials or looking at more excerpts.
 
 ## 换成本人的项目 · Choose one project
 
