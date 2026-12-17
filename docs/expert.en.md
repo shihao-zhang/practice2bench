@@ -13,7 +13,8 @@ From a source checkout, use `uv run --locked p2b author guide`. The Skill and ex
 | You might say | How the assistant should respond |
 | --- | --- |
 | “I do empirical research. I have no topic yet.” | Help you pick a familiar deliverable, such as a revised paper for a coauthor. A name is enough to start. |
-| “I only remember a project from last month.” | Confirm the permitted sources and time window, then locate the deliverables and related records. |
+| “I remember the month, but I can’t recall the project.” | Narrow it down by recipient or deliverable. A verbal account can be enough to start. |
+| “There were eight layout changes and one review before delivery.” | Trace which deliverable the review affected and propose the work with real consequences. |
 | “An institution sent this diligence assignment and these materials.” | Read the brief and explain who will use the result for which decision. Skip settled questions. No past sessions are required. |
 | “I remember editing a sentence here.” | Reconstruct what a colleague could see just before you stepped in. |
 | “Pick up where we left off.” | Check the current permissions and saved progress, then address the remaining gap. |
