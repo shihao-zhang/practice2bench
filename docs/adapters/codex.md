@@ -16,6 +16,42 @@ The public fixture declares Codex CLI 0.171.0, the installed command's reported 
 
 Known profile and workspace path prefixes in text are replaced. The source metadata excludes the input path. Other private content can remain in message text, arguments, results, and raw records. Recorded user-role messages may include client-generated context.
 
+## 按项目找会话 · Find project sessions
+
+在获准的 Codex 会话里，把 `DIR` 换成对应项目目录。先核对本机返回的范围和数量，再用计划中的摘要替换 `DIGEST`。示例按更新时间查 10 月的记录，纯日期按 UTC 计算，起点含、终点不含。按本地日历筛选时请给两个边界都加上时区偏移。
+
+Run this in an authorized Codex session. Replace `DIR` with the exact project directory. Check the local plan before using its digest in the next command. The filter uses the indexed update time, inclusive at the start and exclusive at the end. Dates alone use UTC. Supply offset-aware timestamps for local calendar boundaries.
+
+~~~sh
+p2b work find --project DIR --harness codex --since 2026-10-01 --until 2026-11-01 --plan --json
+p2b work find --project DIR --harness codex --since 2026-10-01 --until 2026-11-01 --digest DIGEST --json
+p2b work list --project DIR --json
+~~~
+
+**取材范围。** 本机只读查询已有的 `state_5.sqlite`，不打开会话文件，也不提取标题、预览或正文。清单精确匹配工作目录，排除当前线程、所在树的根线程、归档和子线程。超过 500 条时请缩短时段。SQLite 可能使用或建立自己的 WAL 和共享内存文件。[SQLite WAL](https://sqlite.org/wal.html#read_only_databases)
+
+**同一目录的多个项目。** 在同一目录、同一创建者和账号下，优先使用当前线程或其根线程记录的项目 ID。两者冲突、无法确定该选哪个项目时，请用指定文件。所有匹配记录都没有项目 ID 时，只能按目录区分，请先核实归属。旧记录允许缺少 `session_id`，有此字段时会核对它是否指向根线程。[线程与会话](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/protocol/src/protocol.rs#L3295-L3297) · [旧记录兼容](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/protocol/src/protocol.rs#L3424-L3429)
+
+**账号与兼容。** 仅匹配当前 `CODEX_THREAD_ID` 在目录中记录的创建者用户和账号。切换登录后，请从目标账号的新会话运行。账号校验依赖本机记录，无法证明此刻的登录身份。该方式按 Codex 0.171.0 的本地存储结构验证。缺少身份、目录或兼容字段时，请用 `--file` 指定已获准的导出件。数据库默认位于 `CODEX_HOME`，可用绝对路径 `CODEX_SQLITE_HOME` 指明存放目录。配置文件里的 `sqlite_home` 需要显式提供对应目录。[创建时的身份](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/core/src/session/session.rs#L1085-L1095) · [元数据入库](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/rollout/src/metadata.rs#L42-L49)
+
+**选择后再读。** 一条会话可能包含早于查询起点的消息。选定 `ID` 且允许本机读取整份记录后，运行 `p2b work timeline --project DIR --id ID --json`。打开前会复核文件、线程、时间戳和项目归属指纹。读取后会核对创建者和每条 `turn_context` 的工作目录。分叉、继承历史、跨目录上下文或身份不一致时，请改用独立审核的指定导出件。仅授权部分正文时，请预先提供裁好的材料。[选择摘录与随手记](../discovery.md)
+
+**Scope and identity.** The local query opens the existing `state_5.sqlite` read-only. SQLite can use or create its own WAL and shared-memory files. The query skips rollout files, titles, previews and messages. It matches the exact working directory and excludes the current thread, its root, archived entries and child threads. Narrow the time window if more than 500 entries match.
+
+**Shared directories.** A project ID on the current thread or its root limits the search when the directory, creator and account match. Conflicting or ambiguous project IDs require an explicit file. When all matching entries lack a project ID, confirm that the directory alone identifies your project. Older records can omit `session_id`. When present, this ID must identify the root thread. [Session identity](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/protocol/src/protocol.rs#L3295-L3297) · [Legacy records](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/protocol/src/protocol.rs#L3424-L3429)
+
+The recorded creator user and account must both match those of `CODEX_THREAD_ID`. These labels document creation. The active login can change independently. After an account switch, run from a fresh thread under the intended account. This lookup targets the storage layout verified with Codex 0.171.0. The adapter uses `CODEX_HOME` or an absolute `CODEX_SQLITE_HOME` override for the database. Supply the latter for a custom `sqlite_home`. Use `--file` with an approved export if the catalog, creator metadata or required fields are unavailable. [Session fields](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/rollout/src/recorder.rs#L941-L956) · [Thread index](https://github.com/openai/codex/blob/rust-v0.171.0/codex-rs/state/src/runtime/threads.rs#L663-L680)
+
+**Selection.** A session may contain messages earlier than the search window. Only after selecting `ID` and authorizing a full local read, run `p2b work timeline --project DIR --id ID --json`. Before opening the file, the adapter and work list check the locator, thread, timestamps and scope fingerprint. The adapter then checks the creator and each `turn_context` working directory. Use a separately reviewed export for forked, inherited, mixed-directory or inconsistent records. Supply a pre-filtered export for partial authorization. [Excerpts and notes](../discovery.md)
+
+指定文件时，将 `FILE` 换成已审核的导出件。核对计划后，用 `--digest DIGEST` 替换 `--plan`。
+
+For an explicit import, replace `FILE` with the reviewed export. After checking the plan, replace `--plan` with `--digest DIGEST`.
+
+~~~sh
+p2b work find --project DIR --harness codex --file FILE --plan --json
+~~~
+
 ## Run the public example
 
 From the repository root, run the following in a fresh output directory.

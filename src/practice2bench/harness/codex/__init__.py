@@ -1,13 +1,12 @@
 """Codex snapshot, trace, and headless invocation capabilities."""
 
-import os
 import shutil
 from pathlib import Path
 from typing import Any
 
 from practice2bench.harness.base import Invocation, SandboxCapability
 
-from . import config, process
+from . import catalog, config, process
 from .trace import import_codex
 
 
@@ -16,14 +15,16 @@ class Codex:
     default_provider = "openai"
     import_trace = staticmethod(import_codex)
     snapshot = staticmethod(config.snapshot)
+    default_home = staticmethod(catalog.default_home)
+    current_thread_id = staticmethod(catalog.current_thread_id)
+    list_threads = staticmethod(catalog.list_threads)
+    check_source = staticmethod(catalog.check_source)
+    check_header = staticmethod(catalog.check_header)
 
     def identify(self) -> str | None:
         if not shutil.which("codex"):
             return None
         return config.codex_version()
-
-    def default_home(self) -> Path:
-        return Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
 
     def restore(
         self, directory: Path, home: Path, project: Path, user: Path | None = None

@@ -45,10 +45,10 @@ def decode_arguments(value: Any) -> Any:
 
 
 class Records:
-    def __init__(self, path: Path, name: str):
+    def __init__(self, path: Path, name: str, data: bytes | None = None):
         self.name = name
         self.path = str(path.resolve())
-        self.data = path.read_bytes()
+        self.data = path.read_bytes() if data is None else data
         self.workspace = ""
         self.version: str | None = None
         self.events: list[dict[str, Any]] = []

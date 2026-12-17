@@ -21,6 +21,16 @@ From a source checkout, use `uv run --locked p2b author guide`. The Skill and ex
 
 **Set the scope first.** You can work from a verbal account, selected documents or an exported session. Say which files may be processed locally and which parts the agent may see. Your agent service sees what you type and what its tools return. Check the recipient and contents before handing anything to another agent or grading service.
 
+## Find a task in a project
+
+> I use Codex for research. List last month's sessions for this project so I can choose. Show only approved excerpts.
+
+Give the assistant the project directory and a time window. It can find Codex sessions by last update time or use exports you select from Codex, Claude Code, OpenCode or Antigravity. If several projects share the directory, check each match. If local processing is limited to part of a file, provide a filtered copy.
+
+Check the scope first. Once you select an entry and permit local processing of the full file, the tool builds a timeline. Check the record numbers and recipient before revealing any text. You can come back to the local list or withdraw an entry.
+
+While working with an agent that has read the guide, say “Make a note of today's revision for my coauthor.” The assistant saves the note and continues your work. If it lacks a reliable session ID, the note stays unlinked. [Project lists and notes](discovery.md)
+
 ## What the opening conversation can look like
 
 Here is a synthetic diligence example.
