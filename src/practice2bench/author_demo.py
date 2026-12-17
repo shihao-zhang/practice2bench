@@ -145,7 +145,8 @@ def _run(out: Path, case: str, variant: bool) -> dict[str, Any]:
     # Audit the actual simulated handoff as well as both sides of the interview.
     audit_input = (out / "blind-context.json").read_bytes() + transcript.encode()
     (out / "blind-interview.txt").write_bytes(audit_input)
-    _cli("author", "audit-transcript", task, out / "blind-interview.txt")
+    disclosure = () if repair else ("--disclosure", ex / "disclosure.json")
+    _cli("author", "audit-transcript", task, out / "blind-interview.txt", *disclosure)
     _cli("author", "reveal", task)
     for kind in (
         "should_fail",
@@ -256,6 +257,8 @@ def _run(out: Path, case: str, variant: bool) -> dict[str, Any]:
         "task": str(task),
         "next": view["next"],
     }
+    if not repair:
+        result["disclosure"] = view["disclosure"]
     write_json(out / "receipt.json", result)
     return result
 

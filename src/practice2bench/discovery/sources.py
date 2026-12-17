@@ -19,6 +19,8 @@ from practice2bench.harness.registry import get_harness
 
 from .models import Export, Indexed, local_file, version
 
+_PAGE_SIZE = 100
+
 
 def read_episode(project: Path, entry: Indexed | Export) -> Episode:
     adapter = get_harness(entry.harness)
@@ -76,12 +78,17 @@ def _spread(numbers: list[int], maximum: int) -> list[int]:
     return [numbers[i * (len(numbers) - 1) // (maximum - 1)] for i in range(maximum)]
 
 
-def timeline(episode: Episode, after: int = 0) -> dict[str, Any]:
-    """Use positions and event types alone. A message is not a correction label."""
+def timeline(
+    episode: Episode, after: int = 0, *, contains: list[str] | None = None
+) -> dict[str, Any]:
+    """Keep suggestions positional. Approved literal matches disclose only event numbers."""
     rows: list[dict[str, Any]] = []
     positions: list[int] = []
     messages: list[int] = []
     outputs: list[int] = []
+    terms = {phrase.casefold() for phrase in contains or ()}
+    matched: list[int] = []
+    next_after = None
     for event in episode.events:
         if isinstance(event, (Message, Intervention)):
             messages.append(event.seq)
@@ -92,13 +99,22 @@ def timeline(episode: Episode, after: int = 0) -> dict[str, Any]:
                 outputs.append(event.seq)
         else:
             continue
+        if event.seq <= after:
+            continue
+        if len(rows) == _PAGE_SIZE:
+            next_after = rows[-1]["seq"]
+            continue
         row: dict[str, Any] = {"seq": event.seq, "kind": event.kind}
         if event.ts is not None:
             row["at"] = event.ts.isoformat()
         if isinstance(event, FileEffect):
             row["op"] = event.op
-        if event.seq > after and len(rows) <= 100:
-            rows.append(row)
+        rows.append(row)
+        if terms:
+            text = event.path if isinstance(event, FileEffect) else event.text
+            folded = text.casefold()
+            if any(term in folded for term in terms):
+                matched.append(event.seq)
 
     suggestions = set(_spread(positions, 5) + _spread(outputs, 3) + messages[-1:])
     # Offer a separate check outside the proposal, even without a correction signal.
@@ -107,11 +123,12 @@ def timeline(episode: Episode, after: int = 0) -> dict[str, Any]:
         other = [n for n in messages if n not in suggestions]
     return {
         "source_sha256": episode.source.sha256,
-        "timeline": rows[:100],
-        "next_after": rows[99]["seq"] if len(rows) > 100 else None,
+        "timeline": rows,
+        "next_after": next_after,
         "suggested_seqs": sorted(suggestions),
         "spot_check_seq": other[len(other) // 2] if other else None,
         "event_count": len(episode.events),
+        **({"matched_seqs": matched} if terms else {}),
     }
 
 

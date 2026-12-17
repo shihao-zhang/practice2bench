@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from pathlib import Path
 from typing import Any
 
+from .disclosure import check_disclosure
 from .models import WorkConfirmation
 from .storage import bundled_path, digest, fingerprint, load_json, load_yaml, tree
 
@@ -43,6 +45,28 @@ def _fragments(text: str) -> set[str]:
     return {fingerprint(line) for line in lines.union(identifiers)}
 
 
+def _prefix(value: str) -> str:
+    return hashlib.sha256(value[:8].encode("utf-8")).hexdigest()
+
+
+def candidate_matches(
+    text: str, markers: set[str], prefixes: dict[str, list[int]]
+) -> set[str]:
+    """A hidden prefix only narrows the search. Require the entire original line."""
+    found = markers.intersection(_fragments(text))
+    if not prefixes:
+        return found
+    for line in text.splitlines():
+        for i in range(len(line) - 7):
+            lengths = prefixes.get(_prefix(line[i : i + 8]), ())
+            for size in lengths:
+                if i + size <= len(line):
+                    match = fingerprint(line[i : i + size])
+                    if match in markers:
+                        found.add(match)
+    return found
+
+
 def _strings(value: object) -> list[str]:
     if isinstance(value, str):
         return [value]
@@ -73,7 +97,9 @@ def blind_record(
     for _, path in tree(pack / "p2b/failed_output"):
         inputs.append(path.read_bytes().decode("utf-8-sig", errors="replace"))
     public_fragments = set().union(*(_fragments(text) for text in t0 + inputs))
+    instruction = bundled_path(pack, "instruction.md").read_text(encoding="utf-8-sig")
     candidate_only: set[str] = set()
+    prefixes: dict[str, set[int]] = {}
     for _, path in tree(candidate):
         try:
             answer = path.read_bytes().decode("utf-8-sig").strip()
@@ -88,15 +114,31 @@ def blind_record(
                 "Complete candidate already present in blind Episode or failed output"
             )
         candidate_only.update(_fragments(answer) - public_fragments)
+        for index, raw in enumerate(answer.splitlines()):
+            line = raw.strip()
+            # A requested table header can appear inline in the delivery contract.
+            if index == 0 and path.suffix.casefold() == ".csv" and line in instruction:
+                candidate_only.discard(fingerprint(line))
+                continue
+            if len(line) >= 8 and not any(line in text for text in t0 + inputs):
+                prefixes.setdefault(_prefix(line), set()).add(len(line))
     return {
         "blind_inputs": frozen_inputs(pack),
         "candidate_only_fragments": sorted(candidate_only),
+        "candidate_line_prefixes": {k: sorted(v) for k, v in prefixes.items()},
     }
 
 
 def check_blind_inputs(pack: Path, state: dict[str, Any]) -> None:
+    if (
+        state.get("revealed_at")
+        and not state.get("pre_reveal_sha256")
+        and any("disclosure" in row for row in state.get("transcript_audits", []))
+    ):
+        raise ValueError("Missing pre-reveal receipt binding for disclosure")
     if state.get("revealed_at") and (expected := state.get("pre_reveal_sha256")):
         saved = load_json(bundled_path(pack, "p2b/pre-reveal.json"))
+        check_disclosure(state, saved)
         if (
             fingerprint(saved) != expected
             or saved.get("criteria") != state["blind_criteria"]
@@ -134,7 +176,11 @@ def check_blind_inputs(pack: Path, state: dict[str, Any]) -> None:
         )
     if state["revealed_at"] is None:
         text = bundled_path(pack, "instruction.md").read_text(encoding="utf-8-sig")
-        if _fragments(text).intersection(state["candidate_only_fragments"]):
+        if candidate_matches(
+            text,
+            set(state["candidate_only_fragments"]),
+            state.get("candidate_line_prefixes", {}),
+        ):
             raise ValueError(
                 "Edited instruction includes text exclusive to the unopened candidate"
             )

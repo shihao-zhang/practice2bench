@@ -33,6 +33,10 @@ from .storage import (
     write_json,
 )
 
+_INTERVIEW_PLAN = (
+    "author context TASK --interview --include-materials --recipient SERVICE --plan"
+)
+
 
 def _inputs(root: Path, names: list[str]) -> dict[str, Path]:
     result = {}
@@ -212,7 +216,7 @@ def confirm_work(work: Path, out: Path, expected: str, note: str) -> dict[str, A
             snapshot.brief.family,
             confirmation=confirmation,
         )
-    return {**result, "stage": "blind_interview", "next": "author context --plan"}
+    return {**result, "stage": "blind_interview", "next": _INTERVIEW_PLAN}
 
 
 def author_status(folder: Path) -> dict[str, Any]:
@@ -241,9 +245,12 @@ def author_status(folder: Path) -> dict[str, Any]:
         )
     elif not state["revealed_at"]:
         if not criteria:
-            stage, action = "blind_interview", "author context --plan"
+            stage, action = "blind_interview", _INTERVIEW_PLAN
         elif audit == "not_audited" or not audit_current(folder, state):
-            stage, action = "audit", "author audit-transcript"
+            stage, action = (
+                "audit",
+                "author audit-transcript TASK INTERVIEW --disclosure PRIVATE.json",
+            )
         else:
             stage, action = "reveal", "author reveal"
     else:

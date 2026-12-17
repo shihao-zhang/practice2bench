@@ -74,6 +74,10 @@ article+article{border-top:1px dashed var(--line);padding-top:20px}
 .end{margin:14px 0;padding:20px 22px;background:#f4efe4}
 footer{padding-top:20px;border-top:1px solid var(--line);margin-top:24px}
 @media(max-width:720px){body{margin:0;padding:0 20px 22px}header{gap:4px}main{padding-top:24px}dl{display:block}dd{margin-bottom:10px}td,th{padding:7px}.intro{font-size:16px}section{padding:20px 0}}
+@media(max-width:420px){
+figure[data-role="primary-visual"] :is(td,th){padding:6px 4px;font-size:13px}
+figure[data-role="primary-visual"] :is(td,th):not(:first-child){white-space:nowrap}
+}
 @media print{
 .start{display:none}
 html,body,pre,td,th,.note,figcaption,.meta,li{line-height:1.48}

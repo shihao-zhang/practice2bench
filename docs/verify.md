@@ -38,6 +38,12 @@ A trusted pack can implement `p2b/checks/name.py:check(artifact_dir, materials_d
 
 `FakeJudge` looks up `p2b/fake-judge.json` using the SHA-256 of a sorted, compact JSON map of artifact-relative filenames to normalized text (UTF-8, literal Unicode). Within that record it looks up the criterion ID. An unknown artifact or criterion receives `undecidable`. Moving an identical artifact between sample directories preserves its decision.
 
+## 核对新答卷 · Reviewing new submissions
+
+在线评分请求要求只返回一个 JSON 对象，并优先逐字摘取一两处容易定位的短引文。含判分前言的响应或改写了全角标点的引文仍会记为评分故障，原始返回保留在本机。先查故障记录，得到许可再决定是否重评。重评同卷只增加判分记录。请将 v0.5 新在线请求与采用旧提示的评分分开比较。
+
+Live judge requests use a revised response instruction and a separate scoring revision. Parse errors and inexact or ambiguous quotations remain faults. Inspect the retained response before authorizing another call. Recorded judgments keep their original prompt hashes. Regrading one submission still counts as one attempt.
+
 ## CodexJudge isolation
 
 The adapter uses an empty temporary working directory and a separate temporary user profile for each decision. It sets `HOME`, `USERPROFILE`, `CODEX_HOME`, Unix XDG locations and Windows application-data locations. A small environment allowlist preserves the platform executable path, temporary directory, TLS/proxy settings, outer network restrictions and OpenAI authentication environment variables. For a file-backed Codex login it references only `auth.json` with a hard link inside the temporary profile. This needs a temporary directory on the same filesystem and permission to create the link. A Codex API key supplied via `CODEX_API_KEY` is also supported. Temporary authentication references and profiles are removed when the call ends.

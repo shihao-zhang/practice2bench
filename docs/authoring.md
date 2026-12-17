@@ -47,6 +47,54 @@ A 将最后一条命令的 `--plan` 换成 `--json`，将含开场提示的访�
 
 普通作者上下文还可能含原错误答卷和判断开始后的纠正，盲访谈须使用 `--interview`。确认工作后再继续下文的独立访谈和预审计。
 
+## 记录第一答与提示来源 · First answer and prior prompts
+
+选题时只核实角色、交付物、时点和可见材料。独立访谈者先问专家此刻会怎么做，逐字记下第一答。随后再核对先前是否见过答案或评分提示，讨论可能的错误与另一种合格做法。若专家早已说出一条标准，保留首次出处。
+
+可选的 [disclosure 私有记录](../schemas/disclosure.json) 放在题包之外。助手按出现顺序将每段有意义的原文记为 `assistant_shown`（助手实际展示）、`expert`（专家提出）或 `private_note`（仅私有草稿）。专家自报先前受过提示填 `prompted`，未受提示填 `none`，不确定填 `unknown`。判据首次出处用 `expert_earlier`、`assistant_prompt`、`first_answer`、`followup` 或 `unknown`。漏填的判据按未知记录。以下 JSON 为合成示例。
+
+~~~json
+{
+  "entries": [
+    {"source": "expert", "text": "需要一份接班人可以直接采用的记录"},
+    {"source": "assistant_shown", "text": "我看到过两版交接报告"},
+    {"source": "private_note", "text": "待核实两版是否采用同一口径"}
+  ],
+  "initial_answer": "我先查他是按哪一刻的状态算的。工单写着维修完成，后面还可能被打开。",
+  "prior_exposure": "none",
+  "criterion_sources": {"status": "first_answer", "handoff": "expert_earlier"}
+}
+~~~
+
+~~~sh
+p2b author guide --schema disclosure --json
+p2b author audit-transcript TASK INTERVIEW --disclosure PRIVATE.json --json
+~~~
+
+在揭开前使用实际访谈记录与对应判据编号。把专家第一答完整填入 `initial_answer`。摘要里的 `initial_answer_basis` 说明核对了哪一层证据。
+
+- `user_message` 按记录顺序核对首条用户或介入消息。使用 `--harness` 导入原生会话，或提供逐行 JSON，例如 `{"role":"user","content":"原话"}`。助手发言、工具参数和元数据不能充当首答。
+- `labeled_text` 核对带角色标签的首条专家发言。每轮单独一行，例如 `主持者：你会先查什么？` 和 `模拟专家：我先核对时间。`。多行回答适合使用 JSONL。
+- `declared_excerpt` 表示无标签纯文本里找到了原文。说话人和顺序由作者核实。
+
+新会话的首条用户消息常是交接包。含完整访谈提示词的交接包可自动识别。其他格式可在私有 JSON 中加 `"first_user_is_handoff": true`，只跳过开场提问之前的第一条用户消息，随后必须有主持者发言。摘要的 `skipped_handoff` 表示本次是否跳过交接。角色和顺序都来自提交的记录，不能证明身份或记录完整性。
+
+每段提示摘录按行拆分、压缩空白，取至少 8 个字符的原文比对。共享题面、材料、交接上下文和专家此前已说过的内容从提示比对中剔除。
+
+`disclosure.status` 提示已展示的原文在访谈中重现（`discovery_echo`）、受过提示（`prompted`）、私有草稿重合（`private_overlap`）、未知（`unknown`）或未发现展示原文重合（`no_echo_detected`）。`initial_answer_echo` 单列专家首答是否复现展示摘句。原有终稿片段比对单独报告。重合需要复核，未命中仍可能漏掉改述和未记录的提示。
+
+**English.** Keep this optional record outside the pack. Before exposing a candidate, save the expert’s first answer verbatim, then ask about earlier hints. In chronological order, record exact excerpts the assistant showed, the expert volunteered or the author kept private. Use the draft criterion IDs and distinguish their earliest source from later revisions and the availability of evidence at decision time.
+
+The audit checks the complete first expert reply in transcript order. The summary records `initial_answer_basis`. Native imports and role-tagged JSONL use the first user or intervention message (`user_message`). Tool arguments, metadata and assistant text cannot substitute for it. A plain transcript with one turn per line can use `Interviewer:` and `Expert:` (`labeled_text`). For unlabelled text the audit checks only that the quote occurs (`declared_excerpt`). Confirm speaker identity and sequence yourself.
+
+An opening user message containing the full interview prompt is recognized as a handoff. For another handoff format, set `"first_user_is_handoff": true`. Only one opening user message may be skipped. The interviewer must speak next, before the reply. The summary records `skipped_handoff`.
+
+Lines of eight or more characters, with whitespace folded, are compared as substrings after excluding shared evidence and words the expert already volunteered. A discovery echo anywhere in the transcript calls for review. Check `initial_answer_echo` separately for overlap in the first reply. Candidate contamination still blocks reveal. Missing, paraphrased and unrecorded prompts can evade text matching.
+
+**复审与交接 · Re-audit and handoff.** 首次成功登记后，揭开前重审须带上原记录，可追加摘句和补充未知来源。保留原生消息和已有命中，不能退回到仅有文字标签或无标签摘录。私有草稿后来确实展示过时，追加展示记录，同一段只计入已展示。更换第一答需另建题包。揭开后保留原始摘要。访谈者和作答版都不接收这份记录，评审版只含来源分类、提示状态和计数。
+
+The local receipt binds hashes of the record and its summary. A pre-reveal retry must retain earlier entries, the original answer, message provenance, matches and known sources. A previously private phrase later documented as shown counts once in the shown group. Start a new pack for a different first answer. After reveal, later transcript checks preserve the original summary. Reviewers receive categories and counts. The interviewer and solver receive no disclosure record.
+
 ## Reproduce an incident
 
 `episode show EPISODE --timeline` lists event numbers, kinds, file operations and times. Add `--preview-chars 80` for local excerpts including message text and file paths. For `first_decision`, select the start of the decision as t₀ and the assistant response or expert intervention as t₁. The interview excludes the subsequent resolution. For new first-decision tasks the visible instruction states the scope. The runner adds only response formatting and lists that request under `run --plan`. Write the expected action in the rubric. If obtaining a missing fact is required, specify which fact to request before acting and make that criterion mandatory (`clarifiable: false`). A positive-weight clarifiable criterion permits omission. For `full_delivery`, t₁ must be the assistant's assessed output and the expected product is the complete delivery.
@@ -94,7 +142,9 @@ A successful audit before reveal writes [`p2b/pre-reveal.json`](../schemas/pre-r
 
 The audit accepts a plain UTF-8 export of the pre-reveal conversation or a Codex rollout JSONL file. Pass `--format text` or `--format jsonl` to override filename detection. For JSONL, nested message/tool strings are examined. Timestamps with UTC offsets at or after the ledger's reveal time are skipped. Undated rows are included. Export the interview before reveal when using plain text.
 
-The audit compares exact line and identifier fingerprints from the frozen candidate after excluding shared evidence. A match records `contaminated` and returns a nonzero exit status. The ledger keeps counts, the transcript digest, and timestamps. Its results concern only the text present in the export. Paraphrases, undisclosed tool reads, and incomplete records limit what a clean audit establishes. Keep the transcript private.
+The audit compares exact line and identifier fingerprints from the frozen candidate after excluding shared evidence. New packs also check candidate-only lines of at least eight characters embedded intact within a longer line. A prefix hash narrows the search locally. Only an exact match of the full original line triggers this additional check. A match records `contaminated` and returns a nonzero exit status. The ledger keeps counts, the transcript digest, and timestamps. Paraphrases, short excerpts, undisclosed tool reads and incomplete records limit what a clean audit establishes. Keep the transcript private.
+
+新建题包还能识别夹在长句中的终稿独有整行（至少 8 个字符）。先用前缀指纹定位，再核对整行指纹。只命中前缀不会阻断。旧包沿用原有整行和标识符检查。改述、跨行拆分或未记录的内容仍可能漏检。
 
 After a match, reveal and scoring stop. Before reveal, repeat the interview in a fresh session and audit its actual transcript. After reveal, start again from the original slice. `no_comparable_fragments` means no candidate-specific fragments were available for comparison. A pack without an audit reports `not_audited`.
 

@@ -9,6 +9,19 @@ import pytest
 from practice2bench.cli import dispatch
 from practice2bench.taskpack.storage import load_json, load_yaml
 
+# Draft solver manifest hashes from v0.4.0rc1, in base and variant order.
+# This also pins the file list, contents and absence of author-only evidence.
+SOLVER_MANIFESTS = {
+    "diligence": (
+        "299908ac6f62be8b6c9a105d722ef264e975514f68c16851068fe5dc6c611d50",
+        "6ce35c368e230586520219b016577da4f5e4a5edd235bf19bf10828cecf5a699",
+    ),
+    "research": (
+        "e7b59a035754919b61c478db914183a0580f538c149914edfea1b1376eb0f7f1",
+        "3f6a7030a9dabc6192da43be1bf1a194f45bcb7965366a440b82d48e2cdba8e9",
+    ),
+}
+
 
 def cli(*args):
     return dispatch([str(s) for s in args], as_json=True)
@@ -26,6 +39,7 @@ def exercises(request, tmp_path_factory):
         receipt = cli("author", "demo", "--out", out, *args)
         assert receipt == load_json(out / "receipt.json")
         assert receipt["case"] == case and receipt["variant"] is bool(n)
+        assert receipt["solver"]["manifest_sha256"] == SOLVER_MANIFESTS[case][n]
         assert receipt["stage"] == "resubmitted"
         assert receipt["live_calls"] == 0 and receipt["synthetic"]
         assert not receipt["approved"] and not receipt["independent_alternatives"]
@@ -95,12 +109,79 @@ def test_professional_replay_and_review(exercises):
             < html.index('class="practice"')
             < html.index('class="fold"')
         )
-        assert html.count('type="radio"') == 3 and "演练保留" in html
+        choices, result = html.split('<div class="response"', 1)
+        assert choices.count('type="radio"') == 5 and "演练保留" in result
+        for option in ("只采用甲", "只采用乙", "都能采用", "都要退回", "还缺证据"):
+            assert f'value="{option}"' in choices
+        assert "误拒" not in choices and "第一答与提示" in result
         assert not (d / "reviewer/p2b").exists()
         assert (
             set(load_json(d / "reviewer/evidence.json")["independent_alternatives"])
             == set()
         )
+
+
+def test_first_answer_and_private_draft_survive_revision(exercises):
+    case, base = exercises
+    workshop = load_json(
+        Path(__file__).parents[1] / "examples" / case / "workshop.json"
+    )
+    initial = workshop["interview"].splitlines()[1].split("，", 1)[1]
+    for n, scenario in enumerate(("base", "variant")):
+        d = base / str(n)
+        disclosure = load_json(d / "synthetic/disclosure.json")
+        assert disclosure["initial_answer"] == initial
+        shown, private = disclosure["entries"]
+        assert shown["source"] == "assistant_shown"
+        assert shown["text"] in load_json(d / "blind-context.json")["instruction"]
+        assert private == {
+            "source": "private_note",
+            "text": workshop[scenario]["draft"],
+        }
+        assert private["text"] not in (d / "blind-interview.txt").read_text("utf-8")
+        assert load_json(d / "task/p2b/pre-reveal.json")["disclosure_sha256"]
+        report = load_json(d / "reviewer/evidence.json")
+        summary = load_json(d / "receipt.json")["disclosure"]
+        assert (
+            summary
+            == report["disclosure"]
+            == load_json(d / "before.json")["disclosure"]
+        )
+        assert summary["initial_answer_recorded"]
+        assert summary["initial_answer_basis"] == "labeled_text"
+        assert summary["status"] == summary["prior_exposure"] == "unknown"
+        assert summary["criterion_sources"] == {
+            "numbers": "unknown",
+            "reasoning": "unknown",
+        }
+        assert summary["compared_fragments"] == 1  # The shared claim is excluded.
+        assert not summary["shown_matches"] and not summary["private_matches"]
+        assert report["audit"] == "clean" and "disclosure:unknown" in report["warnings"]
+        for text in (initial, private["text"]):
+            assert text not in json.dumps(report, ensure_ascii=False)
+        html = (d / "review.html").read_text("utf-8")
+        assert html.index('class="fold"') < html.index(initial)
+
+
+def test_triage_can_trace_both_prior_mistakes_after_revision(exercises):
+    _, base = exercises
+    for d in (base / "0", base / "1"):
+        command = ("pack", "triage", d / "task")
+        plan = cli(*command, "--plan")
+        selection = (*command, "--seed", plan["seed"])
+        answers = cli(*selection, "--digest", plan["digest"])["answers"]
+        revealed = cli(*selection, "--reveal", plan["digest"])["answers"]
+        assert len(answers) == 3
+        assert {
+            x["sample"] for x in revealed if x["selection"] == "previous_return"
+        } == {"alt_correct", "should_fail"}
+        for answer, row in zip(answers, revealed, strict=True):
+            assert set(answer) == {"number", "files"}
+            assert answer["number"] == row["number"]
+            assert row["evidence"]["reasoning"]
+            assert answer["files"][0]["text"] == (
+                d / "reviewer/samples" / row["sample"] / "memo.md"
+            ).read_text("utf-8")
 
 
 def test_one_change_within_family(exercises):

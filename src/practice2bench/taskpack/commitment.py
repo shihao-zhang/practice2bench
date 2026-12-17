@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import AwareDatetime
 
 from .deliverables import read_deliverables
+from .disclosure import disclosure_digest
 from .models import Digest, Identifier, Model
 from .pack import MATERIALS, authored_fields, read_criteria, read_task
 from .storage import bundled_path, digest, fingerprint, load_json, tree
@@ -24,6 +25,7 @@ class BlindReceipt(Model):
     author_session_sha256: Digest | None
     evidence_sha256: Digest
     criteria: dict[Identifier, Digest]
+    disclosure_sha256: Digest | None = None
 
 
 def _evidence(pack: Path, state: dict[str, Any]) -> str:
@@ -53,6 +55,7 @@ def receipt(pack: Path, state: dict[str, Any], audit: dict[str, Any]) -> dict[st
     criteria = read_criteria(pack)
     if len({c.id for c in criteria}) != len(criteria):
         raise ValueError("Duplicate criterion at audit")
+    summary = disclosure_digest(audit)
     return BlindReceipt.model_validate(
         {
             "task_id": read_task(pack).id,
@@ -62,8 +65,11 @@ def receipt(pack: Path, state: dict[str, Any], audit: dict[str, Any]) -> dict[st
             "author_session_sha256": audit.get("author_session_sha256"),
             "evidence_sha256": _evidence(pack, state),
             "criteria": {c.id: authored_fields(c) for c in criteria},
+            "disclosure_sha256": summary,
         }
-    ).model_dump(mode="json")
+    ).model_dump(
+        mode="json", exclude={"disclosure_sha256"} if summary is None else set()
+    )
 
 
 def audit_current(pack: Path, state: dict[str, Any]) -> bool:
