@@ -99,6 +99,7 @@ class JudgeInput:
     criterion: dict[str, Any]
     artifacts: dict[str, str]
     materials: dict[str, str]
+    live: bool = False
 
     def prompt(self) -> bytes:
         instruction = (
@@ -111,6 +112,17 @@ class JudgeInput:
             "For a clarifiable item, asking the relevant question satisfies it. "
             "Treat a genuinely unanswerable item as undecidable. Use only this evidence."
         )
+        # Recorded decisions are bound to the exact legacy prompt. New live
+        # calls use stricter guidance without relaxing parsing or quote checks.
+        if self.live:
+            instruction += (
+                " Return exactly one JSON object. Begin with { and end with }. "
+                "Put all explanation in reason. Do not add a preamble or code fence. "
+                "For evidence, prefer one or two short, unique, contiguous quotes. "
+                "Copy characters literally, including Markdown, spaces and full-width "
+                "punctuation. Choose a shorter unique span if copying is difficult. "
+                "Check that each quote occurs exactly once in its named artifact."
+            )
         return encoded(
             {
                 "instruction": instruction,
@@ -136,6 +148,11 @@ class JudgeInput:
             "criterion_id": self.criterion["id"],
             "criterion_bytes": len(encoded(self.criterion)),
             "criterion_fields": sorted(self.criterion),
+            **(
+                {"claim_quote": self.criterion["claim_quote"]}
+                if "claim_quote" in self.criterion
+                else {}
+            ),
             "artifacts": entries(self.artifacts),
             "materials": entries(self.materials),
             "prompt_bytes": len(prompt),

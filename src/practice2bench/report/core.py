@@ -44,6 +44,9 @@ class Run:
     coverage: dict[str, Any] | None = None
     eligible_task: bool = True
     judge_error_only: bool = False
+    family: str | None = None
+    recorded_judge: bool = False
+    explicit_pack_revision: bool = False
 
     @classmethod
     def load(cls, directory: Path) -> Run:
@@ -130,6 +133,9 @@ class Run:
             errors = verdict.get("errors", [])
             return cls(
                 eligible_task=verdict.get("scoring_eligible", True) is True,
+                family=meta.get("family"),
+                recorded_judge=bool(judges and flow.get("implementation") == "fake"),
+                explicit_pack_revision=bool(meta.get("rubric_revision")),
                 judge_error_only=bool(
                     errors
                     and not verdict.get("reason")
@@ -306,6 +312,17 @@ def build_report(
 ) -> dict[str, Any]:
     measured = read_runs(roots)
     historical = read_runs(baseline_roots) if baseline_roots else []
+    return compare_runs(measured, historical, aa=aa, ab=ab)
+
+
+def compare_runs(
+    measured: list[Run],
+    historical: list[Run],
+    *,
+    aa: str | None = None,
+    ab: tuple[str, ...] | None = None,
+) -> dict[str, Any]:
+    """Analyze a loaded batch, retaining all original outcomes."""
     if historical and not (aa or ab):
         raise ValueError("Choose the baseline combination with --aa or --ab")
     historical_ids = {r.id for r in historical}

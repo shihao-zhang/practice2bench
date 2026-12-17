@@ -42,7 +42,10 @@ def _revision(task: Path, frozen: str, criteria: list[Criterion], judge: Judge) 
         for p in files
     }
     definition = {
-        "protocol": 3,
+        "protocol": 4
+        if isinstance(judge, HarnessJudge)
+        and any(c.scored and c.method == "judged" for c in criteria)
+        else 3,
         "frozen_pack": frozen,
         "deliverables": read_deliverables(task),
         "files": digests,
@@ -61,16 +64,20 @@ def _revision(task: Path, frozen: str, criteria: list[Criterion], judge: Judge) 
     return hashlib.sha256(encoded(definition)).hexdigest()
 
 
-def _evidence(criterion: Criterion, artifacts: dict[str, str]) -> JudgeInput:
+def _evidence(
+    criterion: Criterion, artifacts: dict[str, str], *, live: bool = False
+) -> JudgeInput:
     context = criterion.model_dump(
         mode="json",
         include={"id", "version", "statement", "basis", "weight", "clarifiable"},
     )
+    if criterion.claim_quote is not None:
+        context["claim_quote"] = criterion.claim_quote
     excerpts: dict[str, list[str]] = {}
     for anchor in criterion.anchors:
         excerpts.setdefault(anchor.file, []).append(anchor.quote)
     materials = {name: "\n[…]\n".join(quotes) for name, quotes in excerpts.items()}
-    return JudgeInput(context, artifacts, materials)
+    return JudgeInput(context, artifacts, materials, live=live)
 
 
 def _locations(result: CheckResult, texts: dict[str, str]) -> list[dict[str, Any]]:
@@ -102,7 +109,9 @@ def planned_judging(
     for criterion in read_criteria(task):
         if criterion.method != "judged" or not criterion.scored:
             continue
-        static = _evidence(criterion, {}).manifest()
+        static = _evidence(
+            criterion, {}, live=isinstance(judge, HarnessJudge)
+        ).manifest()
         row = {
             key: static[key]
             for key in (
@@ -112,6 +121,8 @@ def planned_judging(
                 "materials",
             )
         }
+        if "claim_quote" in static:
+            row["claim_quote"] = static["claim_quote"]
         row["artifacts"] = [
             {
                 "file": filename,
@@ -189,7 +200,9 @@ def verify_task(
             raise ValueError("Artifact inventory changed during verification")
     else:
         texts = {}
-    evidence = {c.id: _evidence(c, texts) for c in judged}
+    evidence = {
+        c.id: _evidence(c, texts, live=isinstance(judge, HarnessJudge)) for c in judged
+    }
     flow = transfer_plan(judge, [item.manifest() for item in evidence.values()])
     if plan:
         return flow
@@ -220,7 +233,10 @@ def verify_task(
         try:
             if not criterion.scored:
                 result = CheckResult(
-                    status="undecidable", reason="basis_not_available_at_t0"
+                    status="undecidable",
+                    reason="feedback_only"
+                    if criterion.feedback_only
+                    else "basis_not_available_at_t0",
                 )
             elif criterion.method == "judged":
                 if fault:

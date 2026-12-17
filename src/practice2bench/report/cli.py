@@ -11,6 +11,9 @@ from .diagnostics import diagnostic_lines
 
 
 def register(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    from . import pilot_cli
+
+    pilot_cli.register(subparsers)
     parser = subparsers.add_parser(
         "report", help="Inspect runs and compare combinations"
     )

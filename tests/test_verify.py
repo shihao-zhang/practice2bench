@@ -8,6 +8,7 @@ import pytest
 import yaml
 
 from practice2bench import codex_process
+from practice2bench.harness.base import Invocation
 from practice2bench.harness.codex import adapter
 from practice2bench.taskpack.pack import init_pack, validate_pack
 from practice2bench.verify.judge import (
@@ -158,6 +159,60 @@ def test_blind_plan_equals_sent_payload_and_omits_private_fields(example, tmp_pa
     judge.received.clear()
     verify_task(task, other, judge)
     assert judge.received[0].prompt() == prompt
+
+
+@pytest.mark.parametrize(
+    "preamble,quote,error",
+    [
+        ("", "复算，40 元", None),
+        ("Checked.", "复算，40 元", "invalid_response"),
+        ("", "复算,40 元", "invalid_artifact_evidence"),
+    ],
+)
+def test_live_judge_format_and_verbatim_evidence(
+    example, monkeypatch, preamble, quote, error
+):
+    task, artifacts = example
+    (artifacts / "answer.md").write_text("复算，40 元\n", encoding="utf8")
+    judge = CodexJudge(model="gpt-synthetic", subjects=("claude-synthetic",))
+    received = []
+
+    def invoke(prompt, schema, work, timeout, *, runtime):
+        message = json.loads(prompt)
+        received.append(hashlib.sha256(prompt).hexdigest())
+        assert "one JSON object" in message["instruction"]
+        assert "full-width" in message["instruction"]
+        return Invocation(
+            preamble
+            + json.dumps(
+                {
+                    "status": "met"
+                    if message["criterion"]["id"] == "limit"
+                    else "unmet",
+                    "reason": "Checked the stated limit.",
+                    "evidence": [{"file": "answer.md", "quote": quote}],
+                }
+            )
+        )
+
+    monkeypatch.setattr(adapter, "judge_document", invoke, raising=False)
+    monkeypatch.setattr(adapter, "identify", lambda: "test-1")
+    plan = verify_task(task, artifacts, judge, plan=True)
+    replay = verify_task(task, artifacts, FakeJudge(), plan=True)
+    assert not received
+    result = verify_task(task, artifacts, judge)
+    assert received == [q["prompt_sha256"] for q in plan["requests"]]
+    assert result["data_flow_plan"] == plan
+    for original, live in zip(replay["requests"], plan["requests"], strict=True):
+        assert original["prompt_sha256"] != live["prompt_sha256"]
+        assert original["materials"] == live["materials"]
+        assert original["artifacts"] == live["artifacts"]
+    if error:
+        assert result["outcome"] == "infra_error"
+        assert {row["reason"] for row in result["judge_faults"]} == {error}
+    else:
+        assert result["outcome"] == "pass"
+        assert result["criteria"][0]["artifact_evidence"][0]["first_line"] == 1
 
 
 def test_hard_and_negative_failures_cannot_cancel(example):

@@ -33,6 +33,10 @@ from .storage import (
     write_json,
 )
 
+_INTERVIEW_PLAN = (
+    "author context TASK --interview --include-materials --recipient SERVICE --plan"
+)
+
 
 def _inputs(root: Path, names: list[str]) -> dict[str, Path]:
     result = {}
@@ -80,12 +84,27 @@ def _summary(snapshot: WorkSnapshot) -> dict[str, Any]:
     return {
         "stage": "clarify" if brief.open_questions else "confirm_work",
         "brief": brief.model_dump(mode="json"),
+        # Derived views only. The reviewed digest still covers the entire snapshot.
+        "confirmation_view": {
+            "private_brief": {
+                "role": brief.role,
+                "recipient": brief.recipient,
+                "goal": brief.goal,
+                "assumptions": brief.assumptions,
+            },
+            "solver": {
+                "instruction": brief.instruction + "\n",
+                "materials": list(snapshot.materials),
+                "deliverables": brief.deliverables,
+                "test_point": brief.test_point,
+            },
+        },
         "digest": fingerprint(snapshot.model_dump(mode="json")),
         "episode_count": len(snapshot.episodes),
         "candidate_files": len(snapshot.candidate),
         "question": brief.open_questions[0]
         if brief.open_questions
-        else "按这份工作说明，仅凭所列材料，接手者能完成关键判断吗？",
+        else "只看接手人可见的委托和材料，还有哪条会改变判断的条件没说清？",
         "next": "author prepare" if brief.open_questions else "author confirm",
     }
 
@@ -197,7 +216,7 @@ def confirm_work(work: Path, out: Path, expected: str, note: str) -> dict[str, A
             snapshot.brief.family,
             confirmation=confirmation,
         )
-    return {**result, "stage": "blind_interview", "next": "author context --plan"}
+    return {**result, "stage": "blind_interview", "next": _INTERVIEW_PLAN}
 
 
 def author_status(folder: Path) -> dict[str, Any]:
@@ -226,9 +245,12 @@ def author_status(folder: Path) -> dict[str, Any]:
         )
     elif not state["revealed_at"]:
         if not criteria:
-            stage, action = "blind_interview", "author context --plan"
+            stage, action = "blind_interview", _INTERVIEW_PLAN
         elif audit == "not_audited" or not audit_current(folder, state):
-            stage, action = "audit", "author audit-transcript"
+            stage, action = (
+                "audit",
+                "author audit-transcript TASK INTERVIEW --disclosure PRIVATE.json",
+            )
         else:
             stage, action = "reveal", "author reveal"
     else:

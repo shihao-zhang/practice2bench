@@ -28,6 +28,7 @@ def dispatch(args: Sequence[str], *, as_json: bool) -> object:
     for name in (
         "harness",
         "episode",
+        "discovery",
         "slicing",
         "taskpack",
         "verify",
