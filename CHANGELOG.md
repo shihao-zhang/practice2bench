@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.5.0rc1 · 2026-12-18
+
+- Start from a familiar deliverable, a field, a direct assignment or an approved project. Use the installed authoring guide in a fresh conversation. The expert can correct a proposed workflow or stop without making a task.
+- List one authorized Codex project by update window, or name exports from any of the four supported harnesses. Save a note, locate agreed terms locally, preview selected excerpts for a named recipient and withdraw entries. See [scope and privacy](docs/discovery.md).
+- Keep the first reply and prior prompts separate from the final-answer audit. Review numbered answers before looking at their labels. Match prior outcomes to the same answer and expectation. Older receipts remain readable. See [handoff](docs/submission.md).
+- Give live judges more precise output instructions after two grading faults on fresh submissions. The grading revision changes for live judgments. Existing recordings keep the earlier request format.
+- Try the [release candidate](docs/release-v0.5.0rc1.md) and [report a friction point](docs/try-v0.5.md). The [two professional exercises](docs/practice.md) still run offline.
+
 ## v0.4.0rc1 · 2026-12-13
 
 - Start with commercial diligence or a paper review. Each offline exercise includes a one-change variant, an anonymous choice before revealing the rubric, and a full replay of a correction. Use `p2b author demo --case repair` for the earlier walkthrough.

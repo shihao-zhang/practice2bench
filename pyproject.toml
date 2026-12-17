@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "practice2bench"
-version = "0.4.0rc1"
+version = "0.5.0rc1"
 description = "Turn expert work and selected agent traces into verifiable evaluation tasks."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,6 +22,7 @@ where = ["src"]
 
 [tool.setuptools.data-files]
 "share/practice2bench/skills/p2b-author" = ["skills/p2b-author/SKILL.md"]
+"share/practice2bench/examples/discovery" = ["examples/discovery/session.jsonl"]
 "share/practice2bench/examples/repair-handoff" = [
     "examples/repair-handoff/brief.yaml", "examples/repair-handoff/criteria.yaml",
     "examples/repair-handoff/interview.txt", "examples/repair-handoff/fake-judge.json",

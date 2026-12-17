@@ -35,7 +35,7 @@ def test_bilingual_structure_and_commands():
         assert len(re.findall(r"^(?:~~~|```)", body, re.MULTILINE)) <= 6
         commands = re.findall(r"~~~sh\n(.*?)\n~~~", body, re.DOTALL)
         candidate = "rc" in __version__
-        ref = "codex/v0.4-integration" if candidate else "v" + __version__
+        ref = "v" + __version__
         assert commands and f"--branch {ref} " in commands[0]
         assert f"v{__version__}" in body
         assert "p2b author demo --case research --out runs/paper" in body
@@ -50,9 +50,12 @@ def test_bilingual_structure_and_commands():
         if candidate:
             assert f"docs/release-v{__version__}.md" in body
             assert "/releases/tag/v0.3.1" in body
-            assert f"/releases/tag/v{__version__}" not in body
-        else:
-            assert f"/releases/tag/v{__version__}" in body
+            assert "docs/try-v0.5.md" in body
+            assert "docs/discovery.md" in body
+            assert "docs/submission.md" in body
+            assert "p2b pack triage" in body
+            assert "p2b author guide" in body
+        assert f"/releases/tag/v{__version__}" in body
         scripts.append(commands)
         for link in re.findall(r"\]\(([^)]+)\)", body):
             if not link.startswith("https://"):
