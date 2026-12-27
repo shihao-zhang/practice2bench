@@ -6,8 +6,8 @@ from practice2bench.episode.models import Episode
 from practice2bench.harness.records import Records, rows
 
 
-def import_trace(path: Path) -> Episode:
-    trace = Records(path, "claude-code")
+def import_trace(path: Path, *, data: bytes | None = None) -> Episode:
+    trace = Records(path, "claude-code", data)
     for record in rows(trace.data):
         if not isinstance(record, dict):
             trace.raw(record)

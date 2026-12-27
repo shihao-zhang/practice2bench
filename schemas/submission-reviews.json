@@ -73,6 +73,15 @@
           },
           "title": "Sample Outcomes",
           "type": "object"
+        },
+        "sample_evidence": {
+          "patternProperties": {
+            "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$": {
+              "$ref": "#/$defs/ReviewedSample"
+            }
+          },
+          "title": "Sample Evidence",
+          "type": "object"
         }
       },
       "required": [
@@ -85,6 +94,30 @@
         "sample_outcomes"
       ],
       "title": "ReviewEntry",
+      "type": "object"
+    },
+    "ReviewedSample": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Artifact Sha256",
+          "type": "string"
+        },
+        "expected": {
+          "enum": [
+            "pass",
+            "valid_fail"
+          ],
+          "title": "Expected",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact_sha256",
+        "expected"
+      ],
+      "title": "ReviewedSample",
       "type": "object"
     }
   },

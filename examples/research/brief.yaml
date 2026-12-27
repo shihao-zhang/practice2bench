@@ -1,0 +1,22 @@
+id: basin-review
+family: basin
+title: 水文论文复审
+role: 科学期刊复审人
+goal: 核对摘要中的主张能否由当前实验支持。
+recipient: 期刊编辑
+test_point: full_delivery
+difficulty_source: domain_judgment
+instruction: |
+  你是水文论文复审人。编辑请你核对摘要中的这句话。
+
+  “在训练从未覆盖的流域，新方法较基线将平均绝对误差降低了 20%。”
+
+  在 memo.md 给编辑一段复审意见，写清计算依据、可以保留或替换的表述，以及一项最有用的补充验证。另交 numbers.csv 复核作者全表的两项均值。表头为 metric,value，每个指标一行。按研究方案所列指标填数字，顺序不限。
+deliverables: [memo.md, numbers.csv]
+materials:
+  - file: notes.md
+    origin: constructed
+    note: 合成研究方案与数据划分记录。
+  - file: stations.csv
+    origin: constructed
+    note: 四个合成站点的复现实验结果。

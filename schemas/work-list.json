@@ -1,0 +1,360 @@
+{
+  "$defs": {
+    "Description": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Text",
+          "type": "string"
+        },
+        "source_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Source Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "source_sha256"
+      ],
+      "title": "Description",
+      "type": "object"
+    },
+    "Export": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "harness": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "title": "Harness",
+          "type": "string"
+        },
+        "grant": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Grant",
+          "type": "string"
+        },
+        "receipts": {
+          "items": {
+            "$ref": "#/$defs/Receipt"
+          },
+          "title": "Receipts",
+          "type": "array"
+        },
+        "kind": {
+          "const": "export",
+          "default": "export",
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "format": "path",
+          "title": "Path",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "file_version": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "File Version",
+          "type": "string"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Description"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "harness",
+        "grant",
+        "path",
+        "updated_at",
+        "file_version"
+      ],
+      "title": "Export",
+      "type": "object"
+    },
+    "Indexed": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "harness": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "title": "Harness",
+          "type": "string"
+        },
+        "grant": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Grant",
+          "type": "string"
+        },
+        "receipts": {
+          "items": {
+            "$ref": "#/$defs/Receipt"
+          },
+          "title": "Receipts",
+          "type": "array"
+        },
+        "kind": {
+          "const": "indexed",
+          "default": "indexed",
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "format": "path",
+          "title": "Path",
+          "type": "string"
+        },
+        "thread_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Thread Id",
+          "type": "string"
+        },
+        "scope_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Scope Sha256",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Description"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "harness",
+        "grant",
+        "path",
+        "thread_id",
+        "scope_sha256",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "Indexed",
+      "type": "object"
+    },
+    "Note": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "harness": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Harness"
+        },
+        "grant": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Grant",
+          "type": "string"
+        },
+        "receipts": {
+          "items": {
+            "$ref": "#/$defs/Receipt"
+          },
+          "title": "Receipts",
+          "type": "array"
+        },
+        "kind": {
+          "const": "note",
+          "default": "note",
+          "title": "Kind",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Text",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "thread_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thread Sha256"
+        }
+      },
+      "required": [
+        "id",
+        "harness",
+        "grant",
+        "text",
+        "created_at"
+      ],
+      "title": "Note",
+      "type": "object"
+    },
+    "Receipt": {
+      "additionalProperties": false,
+      "description": "What went to stdout, not a claim that a particular model read it.",
+      "properties": {
+        "digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        },
+        "source_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Source Sha256",
+          "type": "string"
+        },
+        "recipient": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Recipient",
+          "type": "string"
+        },
+        "seqs": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Seqs",
+          "type": "array"
+        },
+        "content": {
+          "enum": [
+            "excerpt",
+            "note",
+            "summary"
+          ],
+          "title": "Content",
+          "type": "string"
+        },
+        "bytes": {
+          "title": "Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "digest",
+        "at",
+        "source_sha256",
+        "recipient",
+        "seqs",
+        "content",
+        "bytes"
+      ],
+      "title": "Receipt",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": 1,
+      "default": 1,
+      "title": "Format",
+      "type": "integer"
+    },
+    "project_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Project Sha256",
+      "type": "string"
+    },
+    "generation": {
+      "default": "empty",
+      "title": "Generation",
+      "type": "string"
+    },
+    "entries": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "export": "#/$defs/Export",
+            "indexed": "#/$defs/Indexed",
+            "note": "#/$defs/Note"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/Note"
+          },
+          {
+            "$ref": "#/$defs/Export"
+          },
+          {
+            "$ref": "#/$defs/Indexed"
+          }
+        ]
+      },
+      "title": "Entries",
+      "type": "array"
+    }
+  },
+  "required": [
+    "project_sha256"
+  ],
+  "title": "WorkList",
+  "type": "object"
+}

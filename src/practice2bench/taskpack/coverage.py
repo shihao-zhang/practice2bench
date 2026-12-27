@@ -170,6 +170,8 @@ def _meaning(criterion: Criterion) -> dict[str, Any]:
             "check",
             "weight",
             "clarifiable",
+            "feedback_only",
+            "claim_quote",
         }
     )
 

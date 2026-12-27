@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
@@ -15,6 +16,17 @@ class CapabilityUnavailable(ValueError):
 
 class VersionMismatch(ValueError):
     kind = "harness_version_mismatch"
+
+
+@dataclass(frozen=True)
+class CatalogEntry:
+    """Private locator returned by a harness. Only aliases may be displayed."""
+
+    thread_id: str
+    path: Path
+    created_at: datetime
+    updated_at: datetime
+    scope_sha256: str
 
 
 @dataclass(frozen=True)
@@ -50,7 +62,20 @@ class Harness(Protocol):
 
 @runtime_checkable
 class TraceImporter(Protocol):
-    def import_trace(self, path: Path) -> Episode: ...
+    def import_trace(self, path: Path, *, data: bytes | None = None) -> Episode: ...
+
+
+@runtime_checkable
+class ProjectCatalog(Protocol):
+    """Metadata is read separately from an individually authorized rollout."""
+
+    def list_threads(
+        self, project: Path, since: datetime, until: datetime
+    ) -> list[CatalogEntry]: ...
+    def check_source(
+        self, path: Path, project: Path, thread_id: str
+    ) -> CatalogEntry: ...
+    def check_header(self, raw: bytes, project: Path, thread_id: str) -> None: ...
 
 
 @runtime_checkable

@@ -48,8 +48,8 @@ def _message(trace: Records, record: Any) -> None:
         trace.raw(file)
 
 
-def import_trace(path: Path) -> Episode:
-    trace = Records(path, "opencode")
+def import_trace(path: Path, *, data: bytes | None = None) -> Episode:
+    trace = Records(path, "opencode", data)
     try:
         export = json.loads(trace.data)
     except ValueError:

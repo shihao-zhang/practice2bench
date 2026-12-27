@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal, Self
 
-from pydantic import AwareDatetime, Field, StrictInt
+from pydantic import (
+    AwareDatetime,
+    Field,
+    SerializerFunctionWrapHandler,
+    StrictInt,
+    model_serializer,
+    model_validator,
+)
 
 from .models import Digest, Identifier, Model, Nonblank
 
@@ -21,6 +28,11 @@ class Rationale(Model):
     counterfactual: Nonblank
 
 
+class ReviewedSample(Model):
+    artifact_sha256: Digest
+    expected: Literal["pass", "valid_fail"]
+
+
 class ReviewEntry(Model):
     at: AwareDatetime
     decision: Decision
@@ -33,6 +45,26 @@ class ReviewEntry(Model):
         Identifier,
         Literal["pass", "valid_fail", "undecidable", "infra_error", "timeout"] | None,
     ]
+    sample_evidence: dict[Identifier, ReviewedSample] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def complete_evidence(self) -> Self:
+        if (
+            "sample_evidence" in self.model_fields_set
+            and self.sample_evidence.keys() != self.sample_outcomes.keys()
+        ):
+            raise ValueError("Review sample evidence must match the recorded outcomes")
+        return self
+
+    @model_serializer(mode="wrap")
+    def preserve_legacy_entry(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> dict[str, Any]:
+        # Adding even an empty map would change the digests of all later entries.
+        entry: dict[str, Any] = handler(self)
+        if "sample_evidence" not in self.model_fields_set:
+            entry.pop("sample_evidence", None)
+        return entry
 
 
 class ReviewHistory(Model):

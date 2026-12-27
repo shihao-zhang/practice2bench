@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import re
 import shlex
@@ -217,7 +218,7 @@ def _record_events(record: dict[str, Any], workspace: str) -> list[dict[str, Any
     return [{"kind": "raw", "record": record}]
 
 
-def import_codex(path: Path) -> Episode:
+def import_codex(path: Path, *, data: bytes | None = None) -> Episode:
     digest = hashlib.sha256()
     started: datetime | None = None
     version: str | None = None
@@ -225,7 +226,7 @@ def import_codex(path: Path) -> Episode:
     aliases = [(str(path.resolve()), "<session>")]
     pending: list[dict[str, Any]] = []
     canonical: Counter[tuple[str, str]] = Counter()
-    with path.open("rb") as stream:
+    with path.open("rb") if data is None else io.BytesIO(data) as stream:
         for line_number, line in enumerate(stream, 1):
             digest.update(line)
             if not line.strip():

@@ -10,8 +10,8 @@ from practice2bench.episode.models import Episode
 from practice2bench.harness.records import Records, rows
 
 
-def import_trace(path: Path) -> Episode:
-    trace = Records(path, "antigravity")
+def import_trace(path: Path, *, data: bytes | None = None) -> Episode:
+    trace = Records(path, "antigravity", data)
     pending: deque[str] = deque()
     for record in rows(trace.data):
         if not isinstance(record, dict):

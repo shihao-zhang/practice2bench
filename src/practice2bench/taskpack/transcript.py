@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -11,19 +12,74 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from practice2bench.episode.models import Episode
+from practice2bench.episode.models import Episode, Intervention, Message
 from practice2bench.harness.records import rows, timestamp
 
-from .blind import _fragments, _strings, check_blind_inputs
+from .author import INTERVIEW_PROMPT
+from .blind import _strings, candidate_matches, check_blind_inputs
 from .commitment import RECEIPT, receipt
-from .pack import STATE_FILE, read_state
-from .storage import bundled_path, fingerprint, pack_lock, write_json
+from .deliverables import read_deliverables
+from .disclosure import Turn, audit_disclosure, check_disclosure
+from .pack import MATERIALS, STATE_FILE, read_criteria, read_state
+from .storage import bundled_path, fingerprint, load_json, pack_lock, write_json
 
 
 @dataclass(frozen=True)
 class AuditRecord:
     texts: list[str]
     timestamp: datetime | None = None
+    turn: Turn | None = None
+    plain: bool = False
+
+
+def _text_turn(line: str) -> Turn | None:
+    match = re.match(
+        r"\s*(?:(user|expert|用户|(?:模拟)?专家答?)|"
+        r"assistant|interviewer|主持者|访谈者|(?:出题)?助手问?)\s*[:：，,]\s*(.*)",
+        line,
+        re.IGNORECASE,
+    )
+    if match:
+        return Turn("user" if match[1] else "assistant", match[2], labeled=True)
+    return None
+
+
+def _json_turn(row: object) -> Turn | None:
+    """Read message bodies only. Tool arguments and metadata are still leak-scanned."""
+    if not isinstance(row, dict):
+        return None
+    message = row
+    for key in ("message", "payload"):
+        if isinstance(row.get(key), dict):
+            message = row[key]
+            break
+    role = None
+    for part in (row, message):
+        for field in ("role", "kind", "type"):
+            value = part.get(field)
+            if value in (None, "message"):
+                continue
+            if value in ("user", "user_message", "intervention"):
+                speaker = "user"
+            elif value in ("assistant", "assistant_message"):
+                speaker = "assistant"
+            else:
+                return None
+            if role and role != speaker:
+                return None
+            role = speaker
+    body = message.get("content", message.get("text", message.get("message")))
+    if isinstance(body, list):
+        body = "\n".join(
+            block["text"]
+            for block in body
+            if isinstance(block, dict)
+            and block.get("type") in (None, "text", "input_text", "output_text")
+            and isinstance(block.get("text"), str)
+        )
+    if role is None or not isinstance(body, str) or not body.strip():
+        return None
+    return Turn("user" if role == "user" else "assistant", body)
 
 
 def _timestamp(value: object) -> datetime | None:
@@ -47,7 +103,11 @@ def _records(body: str, *, jsonl: bool) -> Iterator[AuditRecord]:
         except ValueError:
             if jsonl:
                 raise ValueError(f"Malformed JSONL record at line {index}") from None
-            yield AuditRecord([line])
+            turn = _text_turn(line)
+            # A speaker label must not mask a candidate-only line.
+            yield AuditRecord(
+                [line, turn.text] if turn else [line], turn=turn, plain=True
+            )
             continue
         if jsonl and not isinstance(node, dict):
             raise ValueError(f"Expected a JSONL object at line {index}")
@@ -56,22 +116,32 @@ def _records(body: str, *, jsonl: bool) -> Iterator[AuditRecord]:
             if jsonl and isinstance(node, dict)
             else None
         )
-        yield AuditRecord([line, *_strings(node)], stamp)
+        yield AuditRecord([line, *_strings(node)], stamp, _json_turn(node))
 
 
-def _record_fragments(texts: list[str]) -> set[str]:
-    hits: set[str] = set()
+def _record_texts(texts: list[str]) -> Iterator[str]:
     for text in texts:
-        hits.update(_fragments(text))
+        yield text
         # Tool calls in a JSONL record can themselves encode arbitrary JSON.
         if text.startswith(("{", "[")):
             try:
                 payload = json.loads(text)
             except ValueError:
                 continue
-            for inner in _strings(payload):
-                hits.update(_fragments(inner))
-    return hits
+            yield from _strings(payload)
+
+
+def _shared_texts(pack: Path, state: dict[str, Any]) -> Iterator[str]:
+    """Exclude the common interview bundle from discovery overlap checks."""
+    yield INTERVIEW_PROMPT
+    yield bundled_path(pack, "instruction.md").read_text(encoding="utf-8-sig")
+    yield from _strings(load_json(bundled_path(pack, "p2b/context.json")))
+    yield from read_deliverables(pack)
+    for name in state["materials"]:
+        yield name
+        yield bundled_path(pack, MATERIALS + "/" + name).read_text(
+            encoding="utf-8-sig", errors="replace"
+        )
 
 
 def audit_records(
@@ -82,6 +152,9 @@ def audit_records(
     session_id: str | None = None,
     author_session_id: str | None = None,
     harness: str | None = None,
+    disclosure: Path | None = None,
+    turns: Iterable[Turn] | None = None,
+    plain: str | None = None,
 ) -> dict[str, Any]:
     """Shared boundary for plain logs, JSONL and adapter-supplied records."""
     if any(v is not None and not v.strip() for v in (session_id, author_session_id)):
@@ -92,9 +165,17 @@ def audit_records(
         raise ValueError("The interview requires a separate session from its author")
     with pack_lock(pack):
         state = read_state(pack)
+        audits = state.setdefault("transcript_audits", [])
+        if not isinstance(audits, list) or not all(
+            isinstance(item, dict) for item in audits
+        ):
+            raise ValueError("Invalid transcript audit ledger")
         cutoff = _timestamp(state.get("revealed_at"))
         markers = set(state["candidate_only_fragments"])
+        prefixes = state.get("candidate_line_prefixes", {})
         found: set[str] = set()
+        texts: list[str] = []
+        messages: list[Turn] = []
         scanned = ignored = undated = 0
         for record in records:
             stamp = record.timestamp
@@ -104,7 +185,15 @@ def audit_records(
                 ignored += 1
                 continue
             scanned += 1
-            found.update(markers.intersection(_record_fragments(record.texts)))
+            if disclosure is not None:
+                if record.turn is not None:
+                    messages.append(record.turn)
+                if not record.plain:
+                    plain = None
+            for text in _record_texts(record.texts):
+                found.update(candidate_matches(text, markers, prefixes))
+                if disclosure is not None:
+                    texts.append(text)
         if not scanned:
             raise ValueError("Transcript has no pre-reveal records to audit")
         status = "clean" if markers else "no_comparable_fragments"
@@ -127,13 +216,43 @@ def audit_records(
             result["session_sha256"] = fingerprint(session_id.strip())
         if author_session_id:
             result["author_session_sha256"] = fingerprint(author_session_id.strip())
+        if not found and disclosure is not None and state["revealed_at"]:
+            raise ValueError("A disclosure must be recorded before reveal")
+        previous: Path | None = None
+        saved = None
         if not found and state["revealed_at"] is None:
             check_blind_inputs(pack, state)
+            previous = bundled_path(pack, RECEIPT)
+            if previous.is_file():
+                saved = load_json(previous)
+                check_disclosure(state, saved)
+            result.update(
+                audit_disclosure(
+                    pack,
+                    state,
+                    disclosure,
+                    texts=texts,
+                    shared=_shared_texts(pack, state),
+                    criteria=(c.id for c in read_criteria(pack)),
+                    turns=messages if turns is None else turns,
+                    plain=plain,
+                    prompt=INTERVIEW_PROMPT,
+                )
+            )
             snapshot = receipt(pack, state, result)
-            write_json(bundled_path(pack, RECEIPT), snapshot)
             result["pre_reveal_sha256"] = fingerprint(snapshot)
-        state.setdefault("transcript_audits", []).append(result)
-        write_json(bundled_path(pack, STATE_FILE), state)
+            write_json(previous, snapshot)
+        audits.append(result)
+        try:
+            write_json(bundled_path(pack, STATE_FILE), state)
+        except (OSError, ValueError):
+            # One file is atomic, not the pair. Keep the prior audit retryable.
+            if previous is not None:
+                if saved is None:
+                    previous.unlink(missing_ok=True)
+                else:
+                    write_json(previous, saved)
+            raise
         if found:
             raise ValueError(
                 f"candidate_contamination: {len(found)} candidate-only fragments in blind transcript"
@@ -188,6 +307,7 @@ def audit_transcript(
     harness: str | None = None,
     session_id: str | None = None,
     author_session_id: str | None = None,
+    disclosure: Path | None = None,
 ) -> dict[str, Any]:
     if harness:
         from practice2bench.harness.base import CapabilityUnavailable, TraceImporter
@@ -212,6 +332,15 @@ def audit_transcript(
             session_id=session_id,
             author_session_id=author_session_id,
             harness=harness,
+            disclosure=disclosure,
+            turns=(
+                Turn(
+                    "assistant" if event.kind == "assistant_message" else "user",
+                    event.text,
+                )
+                for event in episode.events
+                if isinstance(event, (Intervention, Message)) and event.text.strip()
+            ),
         )
     if format not in {"auto", "jsonl", "text"}:
         raise ValueError("Expected auto, jsonl or text transcript format")
@@ -219,10 +348,13 @@ def audit_transcript(
         format == "auto" and transcript.suffix.lower() == ".jsonl"
     )
     data = transcript.read_bytes()
+    body = data.decode("utf-8-sig")
     return audit_records(
         pack,
-        _records(data.decode("utf-8-sig"), jsonl=jsonl),
+        _records(body, jsonl=jsonl),
         hashlib.sha256(data).hexdigest(),
         session_id=session_id,
         author_session_id=author_session_id,
+        disclosure=disclosure,
+        plain=None if jsonl else body.replace("\r\n", "\n"),
     )

@@ -1,6 +1,11 @@
 name: Local model integration
 on:
   workflow_dispatch:
+    inputs:
+      worker_only:
+        description: Test the isolated Python worker without downloading model weights
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -8,6 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   local:
+    if: ${{ !inputs.worker_only }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

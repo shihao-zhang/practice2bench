@@ -76,12 +76,14 @@ def _reviewer(task: Path, report: dict[str, Any]) -> dict[str, bytes]:
                 "difficulty_source",
                 "rationale",
                 "audit",
+                "disclosure",
                 "warnings",
                 "blockers",
                 "calibrated_at",
                 "independent_alternatives",
                 "judges",
             )
+            if k != "disclosure" or k in report
         }
     )
     contract = read_deliverables(task)

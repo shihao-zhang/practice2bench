@@ -123,6 +123,25 @@
           ],
           "default": null,
           "title": "Basis Available At T0"
+        },
+        "claim_quote": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Claim Quote"
+        },
+        "feedback_only": {
+          "default": false,
+          "title": "Feedback Only",
+          "type": "boolean"
         }
       },
       "required": [

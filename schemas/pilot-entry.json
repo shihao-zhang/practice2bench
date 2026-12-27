@@ -1,0 +1,254 @@
+{
+  "additionalProperties": false,
+  "description": "One assignment, including abandoned work. References are opaque local labels.",
+  "properties": {
+    "id": {
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "workflow": {
+      "enum": [
+        "usual",
+        "assisted"
+      ],
+      "title": "Workflow",
+      "type": "string"
+    },
+    "synthetic": {
+      "default": false,
+      "title": "Synthetic",
+      "type": "boolean"
+    },
+    "task_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Task Id"
+    },
+    "family": {
+      "anyOf": [
+        {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Family"
+    },
+    "pack_revision": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pack Revision"
+    },
+    "solver_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Solver Sha256"
+    },
+    "answer_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Answer Sha256"
+    },
+    "author": {
+      "anyOf": [
+        {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Author"
+    },
+    "reviewer": {
+      "anyOf": [
+        {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reviewer"
+    },
+    "author_minutes": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Author Minutes"
+    },
+    "peer_minutes": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Peer Minutes"
+    },
+    "revisions": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Revisions"
+    },
+    "issues": {
+      "items": {
+        "enum": [
+          "missing_evidence",
+          "unclear_scope",
+          "narrow_rubric",
+          "professional_disagreement",
+          "model_error",
+          "tool_error",
+          "other"
+        ],
+        "type": "string"
+      },
+      "title": "Issues",
+      "type": "array"
+    },
+    "blind_first": {
+      "default": false,
+      "title": "Blind First",
+      "type": "boolean"
+    },
+    "peer_review": {
+      "default": "pending",
+      "enum": [
+        "pending",
+        "agreed",
+        "resolved",
+        "disagreement",
+        "missing_evidence",
+        "task_defect"
+      ],
+      "title": "Peer Review",
+      "type": "string"
+    },
+    "peer_ref": {
+      "anyOf": [
+        {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Peer Ref"
+    },
+    "decision": {
+      "default": "pending",
+      "enum": [
+        "pending",
+        "accepted",
+        "rejected",
+        "abandoned"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "institution_ref": {
+      "anyOf": [
+        {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Institution Ref"
+    },
+    "novelty": {
+      "default": "unknown",
+      "enum": [
+        "unknown",
+        "new",
+        "existing"
+      ],
+      "title": "Novelty",
+      "type": "string"
+    },
+    "retest_ref": {
+      "anyOf": [
+        {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Retest Ref"
+    }
+  },
+  "required": [
+    "id",
+    "workflow"
+  ],
+  "title": "Entry",
+  "type": "object"
+}
